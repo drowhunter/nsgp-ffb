@@ -1,0 +1,70 @@
+# New Star GP Wheel
+
+Windows x64 BepInEx 5 plugin for DirectInput steering, pedals, shifters, and constant-force wheels. Player 1 can switch between keyboard/mouse, a gamepad, and a calibrated wheel by using the desired device. A controller button selects it even when that button has no assigned action. In single-player, deliberate calibrated steering or pedal travel can also reclaim wheel mode. A stationary pedal or small axis jitter does not switch devices.
+
+## Play
+
+Start the modding copy of New Star GP with Steam running. Press **F8** to open Wheel Setup. A gamepad can take over from keyboard/mouse without configuring a wheel.
+
+1. Click **Detect** beside Steering and turn the wheel. Record left lock, center, and right lock. Use the live reading to check for âˆ’1, 0, and +1.
+2. Detect the accelerator and brake separately. For each pedal, record released and fully pressed. Recording the endpoints also handles inverted axes. With combined pedals, detect the same axis twice and record each pedal's own travel from rest. Separate USB devices work in the same profile.
+3. Open F8, select **Buttons**, click a control on the Xbox controller diagram, then press a wheel button or POV hat. Expand **Shifter bindings** on the same tab for shifts and gears. A confirms and boosts, B goes back, Start pauses, and the D-pad navigates. Bind the wheel's shifter and direction controls separately. Press Escape to cancel a capture.
+4. Open **Force Feedback** and choose your wheel from **FFB Device**. Start with the default 20% master gain. **Hold for low-force output test** applies up to 6% output while held. In a gentle turn, the wheel should pull toward straight ahead. Inversion defaults to on for new profiles. Existing profiles keep their saved polarity. A device without a force actuator can still steer and supply pedals.
+5. Close the panel, release the pedals, and press a wheel or shifter button to take control. Closing F8 selects a calibrated wheel profile. If the driver briefly loses an input sample, wheel mode resumes when the device is available and the pedals are released. Pressing a gamepad button switches to that pad. A keyboard press or mouse click restores keyboard/mouse mode. Moving the pointer alone leaves wheel driving active.
+
+In **F8 > Setup**, use **Equipment profile > + Add** to name and save your current setup. Selecting a name loads its saved settings immediately. **Save** updates the selected profile. The trash icon deletes the saved copy after confirmation and leaves the loaded settings in place.
+
+Under **F8 > Buttons**, bind **Open mod menu** and an optional **Boost** shortcut. Boost also works through the Xbox A mapping. In the overlay, use the D-pad or left stick to move, A to select, B to close, and LB/RB to switch tabs. Left/right adjusts the focused slider. Hold B during binding to cancel; a short B press can itself be bound.
+
+Wheel mode uses the game's Xbox prompts by default. Enable **In-game joystick buttons** in **F8 > Setup** to show physical button numbers. The Buttons tab always shows the physical bindings.
+
+The chase camera stays behind the car while reversing by default. Enable **Automatic reverse camera** in F8 to restore the original swing. To look back manually, use the gamepad right stick or bind **Right Stick Down** in F8 and hold that wheel button.
+ 
+**H-pattern shifters:** In F8, cycle **Shifter mode** to **HPattern**. From neutral, bind each of **Gear 1** through **Gear 6** and **Reverse** by engaging that gate. **Gear 7** is optional for shifters and cars with a seventh gear. A held gate selects its gear directly, including skip shifts. Empty, overlapping, and unavailable gates give neutral. The lever controls forward gears even with automatic gears enabled in the game. For reverse, stop and release the accelerator before engaging the gate. Reselect a rejected gate after stopping.
+ 
+Bind **X** once for Restart, Rewind, and Upgrades. **Y** controls Quit, the racing line, and Trophies. The pause menu shows the Xbox button followed by the assigned wheel button, for example **(X) B10 RESTART**. On upgrade, each Xbox control imports one existing assignment. A prefers Confirm over Boost. X and Y use their own game actions, and the camera buttons import into LB and RB.
+ 
+**Direction** defaults to a bound Drive/Reverse toggle. Sequential mode uses downshift from first to neutral, then downshift again to reverse. Upshift returns through neutral to first. Direction changes require speed below 1 km/h and released throttle. The accelerator drives in the selected direction and the brake has priority whenever pressed. In Sequential and Toggle modes, Shift up and Shift down work with automatic or manual gears. An empty shift slot uses the mapped Xbox RB for up or LB for down. H-pattern mode takes its gear from the engaged gate.
+
+F8 saves your existing profile as the personal reset baseline in `BepInEx/config/local.nsgp.directinput.defaults`. Each binding’s Reset button restores that binding, including calibration for an axis. Reset is disabled when the binding already matches. In the Buttons tab select LT or RT, click Detect, and move the axis from its released position. LT can supply the brake and RT the accelerator.
+
+Settings persist in BepInEx under `config/local.nsgp.directinput.cfg`. The optional BepInEx ConfigurationManager exposes gain, damping, surface texture, impact strength, and other settings. The F8 panel has a 90% opaque background. Xbox bindings apply across menus and races. Bind each stick direction to a button or open **Bind analog sticks** to calibrate its X and Y axes. Right Stick X also controls rewind scrubbing. Select and Start use their classic names. If a USB identity changes, rebind the missing axis or button. The dropdown adds a short device ID when two force-feedback devices have the same name.
+
+The **Buttons** tab lists all Xbox slots and their assignments on the right. Click **Cancel** or press **Escape** while listening to keep the old binding.
+
+Under **Force Feedback**, master strength scales all forces. Self-aligning torque follows front wheel load, slip relative to peak grip, and wheel heading relative to local travel. Steering lightens beyond peak grip and on lower-grip surfaces. Rear slip beyond front slip adds a countersteer cue. **On-center feel** adjusts the resistance to small corrections while rolling, including inside the steering input dead zone. Set it to zero to use the original 1.6.0 curve. Steering smoothing filters the continuous torque, and damping resists quick wheel movements while rolling. Road texture controls continuous vibration. Tire impacts respond to sudden increases in wheel load. Raise the tire impact threshold to ignore smaller bumps. Collision impacts set the strength of wall and car hits.
+
+## Install or remove
+
+The plugin-only ZIP contains a **NsgpWheel** folder. With BepInEx 5 x64 installed beside `NSGP.exe`, extract this folder into `BepInEx/plugins`. Keep the managed and native DLLs together. Exit the game before updating. To remove the mod, remove that folder with the game closed. Remove its configuration file to clear stored bindings.
+
+The game log under `BepInEx/LogOutput.log` reports plugin loading, controller enumeration, axis masks, constant-force capability, mode transitions, and driver acquisition errors. A foreground-acquisition error can occur during an alt-tab. For a persistent error, check the wheel driver's device panel and whether another application owns the wheel.
+
+## Build and run in this workspace
+
+Use PowerShell, a .NET SDK, CMake, Visual Studio with the x64 C++ toolchain and Windows SDK, and the BepInEx 5.4.23.2 Windows x64 ZIP. The build reads Unity, Rewired, and gameplay references from the supplied game copy and compiles against the actual shipped assembly. The decompiled solution is a source reference.
+
+```powershell
+./build.ps1
+./tests/rules.ps1
+./build.ps1 -Deploy
+./launch.ps1
+```
+
+Override the game directory and loader archive with `-Game` and `-Loader`. The default deployment target is the sibling `New Star GP/release` directory. Deployment checks existing loader files for conflicts and includes the game's Steam development app ID for launching the copy directly. The complete local install tree is in `build/package`. The plugin-only archive is `build/NsgpWheel-1.9.1.zip`.
+
+## Verification
+
+- `python tools/probe.py` uses the compiled bridge to report device identities and constant-force capabilities without starting a force effect.
+- `./tests/rules.ps1` exercises calibration, braking in both directions, neutral, direction interlocks, and the tyre-force curve.
+- `python tests/controller_smoke.py` runs two single-press keyboard-to-gamepad handoffs in the actual game. It requires Steam, Python vgamepad, ViGEmBus, and a foreground game window.
+- `./build.ps1 -BuildTests -Deploy` followed by `python tests/controller_smoke.py --bench` runs the wheel-profile test with a virtual input-only device. It temporarily loads a Unity fixture, checks first-press delivery and pedal behavior, and restores the profile when the game closes. A backup remains in `build/wheel-smoke-original.cfg` if the test process is interrupted.
+
+The target game assembly SHA-256 is `8B15BF00144DA99D0E30B57C057490D6448AD07F8A9464EA3AA20F711D2A3A74` (Unity 2022.3.39). Physical-wheel acceptance covers restoring direction, grip loss, driving over a kerb, a complete lap and pit stop, plus torque release during pause, rewind, alt-tab, and unplug/reconnect. Virtual-controller tests exercise input routing and cannot measure steering torque.
+
+
+On the development machine the bridge enumerated a 3Dconnexion Universal Receiver and an Xbox 360 controller. Both reported input-only capability. The running game passed two keyboard-to-gamepad handoffs and two keyboard-to-DirectInput-profile handoffs with a temporary virtual Xbox controller. The Unity fixture checked the activating button, raw steering, full and partial brake torque, reverse throttle, both direction-selection modes, neutral, and AI exclusion. Its second wheel handoff ran with game time paused. Physical force output and full-lap driving remain unverified.
+
+Version 1.2.0 also passed a zero-magnitude constant-force check on a CAMMUS C5. The bridge read the wheel successfully 60 consecutive times after releasing the effect. The in-game fixture verified action discovery, a bound Rewind press, wheel recovery after a missed read, and the F8 background and close behavior.
+
+
