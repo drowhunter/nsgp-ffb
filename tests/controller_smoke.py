@@ -293,6 +293,13 @@ if __name__=="__main__":
                     if "FAIL " in content()[offset:]:
                         raise RuntimeError(content()[offset:].split("FAIL ",1)[1][:900])
             if bench:
+                if "--shift-mode" in sys.argv:
+                    start=len(content())
+                    for button in (vg.XUSB_BUTTON.XUSB_GAMEPAD_B,vg.XUSB_BUTTON.XUSB_GAMEPAD_X)*4:
+                        tap_pad(button)
+                    if "Player 1 input: Gamepad" in content()[start:]:
+                        raise RuntimeError("Paddle caused a gamepad takeover")
+                    print("Passed manual fourth-gear coast and paddle input ownership")
                 for state in ("open","closed"):
                     focused()
                     if "--menu-pad" in sys.argv:

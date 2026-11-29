@@ -291,6 +291,21 @@ public sealed class WheelBench : BaseUnityPlugin {
             shifts.Invoke(p,null); Equal(box.targetGear,2,"forward paddle upshift");
             box.inGear=2; box.clutch=1; buttons[1]=0; buttons[2]=128;
             shifts.Invoke(p,null); Equal(box.targetGear,1,"forward paddle downshift");
+            var autoDown=p.GetType().Assembly.GetType("NsgpWheel.Pedals").GetMethod("AutomaticDownshift",Fields);
+            int wasManual=TWK.ManualGearsActive;
+            try {
+                TWK.ManualGearsActive=1;
+                box.inGear=box.targetGear=3; box.clutch=1; buttons[1]=128; buttons[2]=0;
+                shifts.Invoke(p,null); Equal(box.targetGear,4,"third to fourth by paddle");
+                box.inGear=4; box.clutch=1;
+                for(int tick=0;tick<120;tick++)
+                    if((bool)autoDown.Invoke(null,new object[]{box})) throw new Exception("Manual coast initiated a downshift");
+                Equal(box.targetGear,4,"manual fourth retained");
+                buttons[1]=0; buttons[2]=128;
+                shifts.Invoke(p,null); Equal(box.targetGear,3,"explicit downshift still works");
+                box.inGear=3; box.clutch=1; TWK.ManualGearsActive=0;
+                if(!(bool)autoDown.Invoke(null,new object[]{box})) throw new Exception("Automatic coast downshift blocked");
+            } finally { TWK.ManualGearsActive=wasManual; }
             var slots=(IDictionary)Read(profile,"Buttons");
             var down=(BepInEx.Configuration.ConfigEntry<string>)slots["Shift down"];
             var lb=(BepInEx.Configuration.ConfigEntry<string>)slots["LB"];

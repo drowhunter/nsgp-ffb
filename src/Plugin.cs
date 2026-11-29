@@ -99,6 +99,8 @@ public sealed partial class Plugin : BaseUnityPlugin {
         if(moved) mouse=pos;
 
         if((pad!=null || pressed!=null || wheelMoved) && ExplicitCapture()) return;
+        bool replay=false;
+        if(Profile.Ready(Hardware)) pad=ResolvePadPress(pad,pressed,out replay);
         if(pressed!=null && Profile.Ready(Hardware) && !WheelOwnedElsewhere(pressed)) Switch(Mode.Wheel);
         else if(pad!=null && !(Profile.Enabled.Value && Profile.Owns(pad.deviceInstanceGuid.ToString("B")))) {
             bool assigned=ReInput.controllers.IsJoystickAssignedToPlayer(pad.id,0);
@@ -113,7 +115,10 @@ public sealed partial class Plugin : BaseUnityPlugin {
                 }
             }
             Switch(Mode.Gamepad);
-            if(waking) RecordWake(pad);
+            if(waking) {
+                RecordWake(pad);
+                if(replay) { wakePositive.UnionWith(pendingPositive); wakeNegative.UnionWith(pendingNegative); }
+            }
         } else if(wheelMoved && TWK.InMultiplayerMode==0) {
             Switch(Mode.Wheel);
             Armed=releasedBeforeMove;
@@ -168,7 +173,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
     void Switch(Mode next) {
         if(chosen && Mode==next) return;
         if(next!=Mode.Wheel) { ignoreWheelMotionUntil=Time.unscaledTime+0.4f; }
-        ResetGate(); chosen=true; Mode=next; Armed=false; StopForce();
+        pendingPad=null; ResetGate(); chosen=true; Mode=next; Armed=false; StopForce();
         RouteMaps();
         foreach(var d in Hardware.Devices.Values) d.ClearHeldExceptEdges();
         TWK.MouseControllerHide=next==Mode.Keyboard ? 0 : 1;
@@ -214,7 +219,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
     }
     internal void StopForce() { Hardware.Stop(); Output=0; ImpactPulse=0; bumpPulse=0; smoothSteering=0; steerRate=0; wheelLoads.Clear(); LastSample=-100; }
     void OnApplicationFocus(bool focus) {
-        focused=focus; haveWheelBaseline=false; Armed=false; TestRunning=false;
+        pendingPad=null; focused=focus; haveWheelBaseline=false; Armed=false; TestRunning=false;
         if(!focus) StopForce();
         else { mouse=Input.mousePosition; foreach(var d in Hardware.Devices.Values) d.Connected=false; }
     }
@@ -228,7 +233,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
     }
     internal void SetSetup(bool open) {
         if(Setup==open) return;
-        SetMouseCapture(open);
+        pendingPad=null; SetMouseCapture(open);
         if(open) OpenProfilesPanel();
         ResetMenuNavigation(open);
         Setup=open; showFfbDevices=false;

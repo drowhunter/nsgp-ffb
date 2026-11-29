@@ -143,12 +143,23 @@ internal static class Pedals {
             if(code[i].Calls(maximum) && code[i-1].LoadsField(motorField)) { creep=i; break; }
         }
         if(creep<0 || creep>=brake) throw new InvalidOperationException("Unsupported minimum throttle IL layout");
+        // The stock braking and coasting branches request a downshift even in manual.
+        var down=AccessTools.Method(typeof(Gearbox),"ChangeDown");
+        var automaticDown=AccessTools.Method(typeof(Pedals),nameof(AutomaticDownshift));
+        for(int i=brake;i<traction;i++) if(code[i].Calls(down)) {
+            code[i].opcode=OpCodes.Call;
+            code[i].operand=automaticDown;
+        }
         var target=generator.DefineLabel(); code[traction].labels.Add(target);
         var first=new CodeInstruction(OpCodes.Ldarg_0); first.labels.AddRange(code[brake].labels); code[brake].labels.Clear();
         code.InsertRange(brake,new[]{first, new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Pedals),nameof(Apply))),new CodeInstruction(OpCodes.Brtrue,target)});
         code[creep]=new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(code[creep]);
         code.Insert(creep+1,new CodeInstruction(OpCodes.Call,AccessTools.Method(typeof(Pedals),nameof(MinimumThrottle))));
         return code;
+    }
+    internal static bool AutomaticDownshift(Gearbox gearbox) {
+        if(TWK.ManualGearsActive!=0 && gearbox.vehicle && gearbox.vehicle.control && !gearbox.vehicle.control.selfDrive) return false;
+        return gearbox.ChangeDown();
     }
     static float MinimumThrottle(float minimum,float demand,CarControl c) => Plugin.P.Driving(c)?demand:Mathf.Max(minimum,demand);
     static readonly AccessTools.FieldRef<CarControl,bool> WasBraking=AccessTools.FieldRefAccess<CarControl,bool>("wasBraking");

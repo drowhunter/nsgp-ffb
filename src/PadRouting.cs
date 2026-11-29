@@ -16,14 +16,52 @@ public sealed partial class Plugin {
     }
     void RecordWake(Joystick pad) {
         wakeFrame=Time.frameCount;
-        wakePositive.Clear(); wakeNegative.Clear();
+        SnapshotPadPress(pad,wakePositive,wakeNegative);
+    }
+    void SnapshotPadPress(Joystick pad,HashSet<int> positive,HashSet<int> negative) {
+        positive.Clear(); negative.Clear();
         foreach(var map in ReInput.players.GetPlayer(0).controllers.maps.GetMaps(pad)) {
             if(!map.enabled) continue;
             foreach(var element in map.ElementMaps) {
                 if(element.elementType==ControllerElementType.Button && pad.GetButtonDownById(element.elementIdentifierId))
-                    (element.axisContribution==Pole.Negative?wakeNegative:wakePositive).Add(element.actionId);
+                    (element.axisContribution==Pole.Negative?negative:positive).Add(element.actionId);
             }
         }
+    }
+    const float DuplicatePressWindow=.08f;
+    float lastWheelPress=-10, pendingPadTime;
+    Joystick pendingPad;
+    readonly HashSet<int> pendingPositive=new HashSet<int>(), pendingNegative=new HashSet<int>();
+    Device PadDevice(Joystick pad) {
+        var byId=Hardware.Find(pad.deviceInstanceGuid.ToString("B"));
+        if(byId!=null) return byId;
+        Device match=null;
+        foreach(var device in Hardware.Devices.Values) {
+            if(!device.Connected || !(string.Equals(device.Name,pad.name,System.StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(device.Name,pad.hardwareIdentifier,System.StringComparison.OrdinalIgnoreCase))) continue;
+            if(match!=null) return null;
+            match=device;
+        }
+        return match;
+    }
+    Joystick ResolvePadPress(Joystick pad,Device wheelPress,out bool replay) {
+        replay=false;
+        float now=Time.unscaledTime;
+        if(wheelPress!=null) { lastWheelPress=now; pendingPad=null; return null; }
+        if(pad!=null) {
+            var device=PadDevice(pad);
+            if(Profile.Enabled.Value && device!=null && Profile.Owns(device.Id)) return null;
+            if(Mode!=Mode.Wheel || (device!=null && device.Pressed()>=0)) { pendingPad=null; return pad; }
+            // Rewired and DirectInput can report the same paddle on adjacent frames,
+            // sometimes under different names or GUIDs. Give the raw edge time to arrive.
+            if(now-lastWheelPress<=DuplicatePressWindow) return null;
+            pendingPad=pad; pendingPadTime=now;
+            SnapshotPadPress(pad,pendingPositive,pendingNegative);
+        }
+        if(pendingPad==null || now-pendingPadTime<DuplicatePressWindow) return null;
+        var candidate=pendingPad; pendingPad=null;
+        if(!ReInput.controllers.Joysticks.Contains(candidate) || OwnedByOther(candidate.id)) return null;
+        replay=true; return candidate;
     }
     internal void RestoreMaps() {
         foreach(var map in mutedMaps) map.enabled=true;
