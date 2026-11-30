@@ -40,7 +40,7 @@ try {
     if ($BuildTests) {
         $testDir=Join-Path $PSScriptRoot "build\tests"
         New-Item -ItemType Directory -Force $testDir | Out-Null
-        dotnet $csc /nologo /deterministic+ /target:library /nostdlib+ "/out:$testDir\WheelBench.dll" "/reference:$plugin\NsgpWheel.dll" "/reference:$core\BepInEx.dll" @refs tests/WheelBench.cs
+        dotnet $csc /nologo /deterministic+ /target:library /nostdlib+ "/out:$testDir\WheelBench.dll" "/reference:$managed\Unity.TextMeshPro.dll" "/reference:$plugin\NsgpWheel.dll" "/reference:$core\BepInEx.dll" @refs tests/WheelBench.cs
         if ($LASTEXITCODE) { throw "Test fixture compilation failed" }
     }
     (Get-FileHash "$managed\Assembly-CSharp.dll").Hash | Set-Content "$out\assembly-sha256.txt"

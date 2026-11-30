@@ -3,31 +3,60 @@ using HarmonyLib;
 namespace NsgpWheel {
 public sealed partial class Plugin {
     static readonly AccessTools.FieldRef<Gearbox,float[]> Ratios=AccessTools.FieldRefAccess<Gearbox,float[]>("liveRatios");
-    int rejectedGate, lastDriveDirection=1;
+    const int OverlappingGates=int.MinValue;
+    int lastGate, lastDriveDirection=1;
+    int paddleGear;
     internal bool gateShift;
     internal void ResetGate() {
-        rejectedGate=0;
-        lastDriveDirection=1;
+        lastGate=0;
+        paddleGear=0;
+        Direction=lastDriveDirection=1;
     }
     int SelectedGate() {
         int gate=0;
         for(int index=0; index<Profile.Gates.Length; index++) {
             if(!Profile.Query(Hardware,Profile.Gates[index],"GatePosition")) continue;
-            if(gate!=0) { gate=0; break; }
+            if(gate!=0) return OverlappingGates;
             gate=index==0 ? -1 : index;
         }
         return gate;
     }
+    void ShiftHPattern(Gearbox gearbox,bool up) {
+        if(lastGate==OverlappingGates || gearbox.broken || gearbox.inGear==0 || gearbox.targetGear!=gearbox.inGear) return;
+        int current=Direction<0?-1:Direction==0?0:gearbox.inGear;
+        int requested=up?(current<=0?1:current+1):(current<=1?-1:current-1);
+        var ratios=Ratios(gearbox);
+        if(ratios==null || requested>=ratios.Length) return;
+        int direction=requested<0?-1:1;
+        float speed=gearbox.vehicle.speed, gas=Profile.Throttle(Hardware);
+        if(direction!=lastDriveDirection && DrivingRules.SelectDirection(lastDriveDirection,direction,speed,gas)!=direction) {
+            LogInfo("H-pattern direction change blocked: speed="+speed.ToString("F2")+" m/s gas="+gas.ToString("F2"));
+            return;
+        }
+        paddleGear=requested;
+        ReadGate(gearbox);
+        LogInfo("H-pattern paddle gear="+requested+" target="+gearbox.targetGear+" direction="+Direction);
+    }
     internal void ReadGate(Gearbox gearbox) {
         int gate=SelectedGate();
-        if(gate!=rejectedGate) rejectedGate=0;
+        // Keep the game's launch gear until the driver moves the lever into a gate.
+        // Once a gate has been seen, releasing it selects neutral.
+        if(gate!=lastGate) {
+            paddleGear=0;
+            lastGate=gate;
+            Direction=0;
+            LogInfo("H-pattern lever gate="+(gate==OverlappingGates?"overlap":gate.ToString()));
+        }
+        if(paddleGear!=0) gate=paddleGear;
+        if(gate==0) return;
         Direction=0;
-        if(gate==0 || gate==rejectedGate || gearbox.broken || gearbox.inGear==0) return;
+        if(gate==OverlappingGates || gearbox.broken || gearbox.inGear==0) return;
         int requestedDirection=gate<0 ? -1 : 1;
-        if(requestedDirection!=lastDriveDirection &&
-           DrivingRules.SelectDirection(lastDriveDirection,requestedDirection,Car.vehicle.speed,Profile.Throttle(Hardware))!=requestedDirection) {
-            rejectedGate=gate;
-            return;
+        if(requestedDirection!=lastDriveDirection) {
+            float speed=gearbox.vehicle.speed;
+            if(gate==-1 && paddleGear==0) {
+                if(speed>5f/3.6f) return;
+            } else if(DrivingRules.SelectDirection(lastDriveDirection,requestedDirection,speed,Profile.Throttle(Hardware))!=requestedDirection) return;
         }
         int ratio=gate<0 ? 1 : gate;
         var ratios=Ratios(gearbox);

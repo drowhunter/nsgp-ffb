@@ -33,12 +33,18 @@ public sealed class WheelBench : BaseUnityPlugin {
     bool cameraDone, checkedPanel, completedPanel;
     static readonly bool pedalRace=System.Environment.GetEnvironmentVariable("NSGP_PEDAL_BENCH")=="1";
     bool startedTutorial, readyForPedals, accelerated, braked;
+    bool stopped, selectedReverse, reversed;
     float nextPedalReport;
     void TutorialPedals(object p) {
         if(!startedTutorial) {
             var pump=UnityEngine.Object.FindObjectOfType<FlowPump>();
             if(!pump || !(Read(pump,"currentFlow") is F_Title) || !ControllerDetector.finishedAssigningControllers) return;
-            FlowPump.Message("Start");
+            // Title's Start skips the tutorial when a career save already exists.
+            PlayerFile.Load();
+            ReadySteady.Reset("R_");
+            Waypoint.track=null;
+            Waypoint.pit=null;
+            FlowPump.DebugBegin(new F_TutorialSegue().Scene("Tutorial_Circuit",false,false,false));
             startedTutorial=true;
         }
         var tut=UnityEngine.Object.FindObjectOfType<RaceType_Tutorial>();
@@ -60,7 +66,28 @@ public sealed class WheelBench : BaseUnityPlugin {
         if(accelerated && !braked && v.wheels[0].wheel.brakeTorque>0 && car.accelerationIntent<0 && v.speed<3) {
             braked=true; Logger.LogInfo("PEDAL RACE braked speed="+v.speed);
         }
+        if(braked && !stopped && v.speed<0.2f) {
+            stopped=true; Logger.LogInfo("PEDAL RACE stopped");
+        }
+        if(stopped && !selectedReverse && (int)Read(p,"Direction")==-1) {
+            selectedReverse=true; Logger.LogInfo("PEDAL RACE reverse selected");
+        }
+        if(selectedReverse && !reversed && car.motor<0 && Vector3.Dot(v.rigid.velocity,v.transform.forward)<-1f) {
+            reversed=true;
+            Logger.LogInfo("PEDAL RACE reversed");
+        }
+        if(reversed && hudStep<3) {
+            string expected=new[]{"R","N","1"}[hudStep];
+            foreach(var label in v.racingContext.hudCanvas.GetComponentsInChildren<TMPro.TMP_Text>()) {
+                if(label.name.StartsWith("Gear_Number_") && label.GetParsedText()==expected) {
+                    Logger.LogInfo("PEDAL HUD shows "+expected);
+                    hudStep++;
+                    break;
+                }
+            }
+        }
     }
+    int hudStep;
     void LateUpdate() {
         var p=typeof(NsgpWheel.Plugin).GetField("P",Fields).GetValue(null);
         if(p==null) return;
@@ -280,11 +307,9 @@ public sealed class WheelBench : BaseUnityPlugin {
             shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),-1,"stopped toggle");
             prop.SetValue(selection,Enum.Parse(original.GetType(),"Sequential"),null);
             buttons[0]=0; buttons[1]=128;
-            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),0,"reverse to neutral");
-            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),1,"neutral to first");
+            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),1,"one upshift from reverse to first");
             buttons[1]=0; buttons[2]=128;
-            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),0,"first to neutral");
-            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),-1,"neutral to reverse");
+            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),-1,"one downshift from first to reverse");
             var box=car.vehicle.gearbox; box.vehicle=car.vehicle;
             Set(box,"liveRatios",new float[7]);
             Set(p,"Direction",1); box.clutch=1; buttons[1]=128; buttons[2]=0;
@@ -318,17 +343,37 @@ public sealed class WheelBench : BaseUnityPlugin {
             box.inGear=1; box.clutch=1;
             prop.SetValue(selection,Enum.Parse(original.GetType(),"HPattern"),null);
             Array.Clear(buttons,0,buttons.Length);
+            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),1,"race starts in drive with no gate selected");
             // A maintained first gear can predate wheel activation. Suppress its button edge as during takeover.
             buttons[11]=previous[11]=128;
             device.GetType().GetMethod("ClearHeldExceptEdges",Fields).Invoke(device,null);
             shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),1,"first gear already held during wheel takeover");
+            buttons[2]=128;
+            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),-1,"downshift from held first selects reverse");
+            buttons[2]=0;
+            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),-1,"held first preserves paddle reverse");
+            buttons[1]=128;
+            shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),1,"upshift restores held first");
+            buttons[1]=0;
             ((bool[])Read(device,"ignored"))[11]=false;
             buttons[11]=previous[11]=0;
             foreach(int gear in new[]{6,2,5,3,1,4}) {
                 box.clutch=1;
                 buttons[10+gear]=128;
                 shifts.Invoke(p,null); Equal(box.targetGear,gear,"direct H gate");
-                box.inGear=gear;
+                box.inGear=gear; box.clutch=1;
+                if(gear==6) {
+                    buttons[2]=128;
+                    shifts.Invoke(p,null); Equal(box.targetGear,5,"downshift while sixth gate held");
+                    buttons[2]=0; box.inGear=5; box.clutch=1;
+                    shifts.Invoke(p,null); Equal(box.targetGear,5,"held sixth does not undo downshift");
+                    buttons[2]=128;
+                    shifts.Invoke(p,null); Equal(box.targetGear,4,"second downshift while sixth held");
+                    buttons[2]=0; box.inGear=4; box.clutch=1;
+                    buttons[1]=128;
+                    shifts.Invoke(p,null); Equal(box.targetGear,5,"paddle upshift while sixth held");
+                    buttons[1]=0; box.inGear=5; box.clutch=1;
+                }
                 if(box.ChangeDown() || box.ChangeUp()) throw new Exception("Automatic shift displaced gate");
                 buttons[10+gear]=0;
                 shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),0,"between gates");
@@ -347,7 +392,8 @@ public sealed class WheelBench : BaseUnityPlugin {
             shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),0,"unavailable sixth gear");
             buttons[16]=0; buttons[10]=128; car.vehicle.speed=4;
             shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),0,"reverse lockout");
-            car.vehicle.speed=0; shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),0,"no delayed reverse");
+            axes[2]=12000; car.vehicle.speed=1; shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),-1,"DS-8X reverse at walking speed with throttle");
+            axes[2]=0; car.vehicle.speed=0;
             buttons[10]=0; shifts.Invoke(p,null); buttons[10]=128;
             shifts.Invoke(p,null); Equal((int)Read(p,"Direction"),-1,"reverse gate");
             p.GetType().GetMethod("ResetGate",Fields).Invoke(p,null);

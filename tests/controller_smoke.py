@@ -216,7 +216,7 @@ def wheel_profile(device,bench,pedal_device=None):
                        f"[Buttons]\nOpen mod menu = {device}/6\nBoost = {device}/9\nLook back = {device}/3\nDirection = {device}/0\nShift up = {device}/1\nShift down = {device}/2\nReverse = {device}/10\n"
                        + "".join(f"Gear {g} = {device}/{g+10}\n" for g in range(1,8)) + "[Force]\nStrength = 0\n",encoding="utf-8")
         if "--tutorial" in sys.argv:
-            cfg.write_text(cfg.read_text().replace(f"Boost = {device}/9","Boost = ").replace(f"Gear 1 = {device}/11",f"Gear 1 = {device}/9")+("\n[Wheel]\nDirection selection = Sequential\n" if "--sequential" in sys.argv else "\n[Wheel]\nDirection selection = HPattern\n"))
+            cfg.write_text(cfg.read_text().replace(f"Boost = {device}/9","Boost = ").replace(f"Gear 1 = {device}/11",f"Gear 1 = {device}/9").replace(f"Reverse = {device}/10",f"Reverse = {device}/0")+("\n[Wheel]\nDirection selection = Sequential\n" if "--sequential" in sys.argv else "\n[Wheel]\nDirection selection = HPattern\n"))
         if "--triggers" in sys.argv:
             cfg.write_text(cfg.read_text().replace("[Accelerator]", "[RT axis]").replace("[Brake]", "[LT axis]"))
         defaults.write_bytes(cfg.read_bytes())
@@ -274,9 +274,7 @@ if __name__=="__main__":
             await_state(activate,"foreground game",6)
             if "--tutorial" in sys.argv:
                 await_state(lambda:"PEDAL RACE ready" in content(),"tutorial player car",90)
-                pad.press_button(vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_THUMB)
-                pad.update()
-                time.sleep(.3)
+                # Start with the H-pattern lever between gates.
                 tap_shift()
                 pedals.left_joystick_float(x_value_float=0.92,y_value_float=0)
                 pedals.update()
@@ -284,7 +282,25 @@ if __name__=="__main__":
                 pedals.left_joystick_float(x_value_float=-1,y_value_float=0)
                 pedals.update()
                 await_state(lambda:"PEDAL RACE braked" in content(),"braking on track",12)
-                print("Passed acceleration and braking in the tutorial race")
+                await_state(lambda:"PEDAL RACE stopped" in content(),"stopping before reverse",12)
+                reverse_button=vg.XUSB_BUTTON.XUSB_GAMEPAD_X if "--sequential" in sys.argv or "--paddle" in sys.argv else vg.XUSB_BUTTON.XUSB_GAMEPAD_A
+                pad.press_button(reverse_button)
+                pad.update()
+                await_state(lambda:"PEDAL RACE reverse selected" in content(),"reverse selection",4)
+                pedals.left_joystick_float(x_value_float=0.8,y_value_float=0)
+                pedals.update()
+                await_state(lambda:"PEDAL RACE reversed" in content(),"backward motion",12)
+                await_state(lambda:"PEDAL HUD shows R" in content(),"stock reverse gear label",6)
+                if "--sequential" not in sys.argv and "--paddle" not in sys.argv:
+                    pedals.left_joystick_float(x_value_float=-1,y_value_float=0)
+                    pedals.update()
+                    pad.release_button(reverse_button)
+                    pad.update()
+                    await_state(lambda:"PEDAL HUD shows N" in content(),"stock neutral gear label",6)
+                    pad.press_button(vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_THUMB)
+                    pad.update()
+                    await_state(lambda:"PEDAL HUD shows 1" in content(),"stock first gear label",12)
+                print("Passed acceleration, braking and reverse travel in the tutorial race")
                 sys.exit(0)
             for attempt in range(0 if "--capture-only" in sys.argv else 2):
                 offset=len(content())

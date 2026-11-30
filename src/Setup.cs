@@ -13,26 +13,6 @@ public sealed partial class Plugin {
     Axis captureAxis;
     readonly Dictionary<string,int[]> baseline=new Dictionary<string,int[]>();
     internal bool TestRunning;
-    Canvas gearCanvas;
-    RectTransform gearAnchor;
-    Rect GearBadge() {
-        var context=Car.vehicle.racingContext;
-        if(gearCanvas!=context.hudCanvas) {
-            gearCanvas=context.hudCanvas; gearAnchor=null;
-            if(gearCanvas) foreach(var rect in gearCanvas.GetComponentsInChildren<RectTransform>(true)) {
-                if(rect.name.IndexOf("gear",System.StringComparison.OrdinalIgnoreCase)>=0 && rect.gameObject.activeInHierarchy) {
-                    gearAnchor=rect; break;
-                }
-            }
-        }
-        if(gearAnchor && gearAnchor.gameObject.activeInHierarchy) {
-            var point=gearAnchor.TransformPoint(new Vector3(gearAnchor.rect.xMax,gearAnchor.rect.center.y));
-            var camera=gearCanvas.renderMode==RenderMode.ScreenSpaceOverlay?null:gearCanvas.worldCamera;
-            var screen=RectTransformUtility.WorldToScreenPoint(camera,point);
-            return new Rect(Mathf.Clamp(screen.x+4,0,Screen.width-40),Mathf.Clamp(Screen.height-screen.y-14,0,Screen.height-28),40,28);
-        }
-        return new Rect(Screen.width*0.5f-25,Screen.height-65,50,32);
-    }
     void OnGUI() {
         if(Setup) {
             float scale=Mathf.Max(1,Mathf.Min(Screen.width/1100f,Screen.height/800f));
@@ -55,8 +35,7 @@ public sealed partial class Plugin {
             }
             panel=GUI.Window(872019,panel,DrawPanel,"New Star GP | Wheel setup " + ModVersion.Number,panelStyle);
             GUI.matrix=previousMatrix;
-        } else if(Mode==Mode.Wheel && OwnCar(Car) && Direction<=0 && Racing)
-            GUI.Box(GearBadge(),Direction==0?"N":"R");
+        }
     }
     void DrawPanel(int id) {
         GUILayout.BeginArea(new Rect(12,24,panel.width-24,panel.height-34));
@@ -93,7 +72,7 @@ public sealed partial class Plugin {
                 status=button=="Unbound"?"Neutral. Bind Shift up to engage first gear.":"Neutral. Release accelerator and press Shift up ("+button+") for first gear.";
             } else if(Profile.Direction.Value==Selection.HPattern) {
                 int gear=SelectedGate();
-                status=gear==0?"Shifter in neutral. Select a gear to drive.":"Shifter in "+(gear<0?"reverse":"gear "+gear);
+                status=gear==OverlappingGates?"Multiple shifter gates active.":gear==0 && Direction!=0?"No gate selected. Starting gear or paddle direction active.":gear==0?"Shifter in neutral. Select a gear to drive.":"Shifter in "+(gear<0?"reverse":"gear "+gear);
             }
         }
         GUILayout.Label((captureButton!=null || captureAxis!=null)?"Hold B or press Esc to cancel":navVisible?"D-pad / stick: move   A: select   B: back   LB / RB: tabs":status);

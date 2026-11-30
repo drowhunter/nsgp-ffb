@@ -189,8 +189,9 @@ public sealed partial class Plugin : BaseUnityPlugin {
         Car=c; ResetGate(); Direction=1; StopForce();
     }
     void ShifterModeChanged(object sender,EventArgs args) {
+        int previous=Direction;
         ResetGate();
-        if(Profile.Direction.Value!=Selection.HPattern && Direction==0) Direction=1;
+        if(Profile.Direction.Value!=Selection.HPattern && previous<0) Direction=-1;
     }
     static readonly AccessTools.FieldRef<CarControl,float> NudgedUp=AccessTools.FieldRefAccess<CarControl,float>("nudgedUpTimer"),
         NudgedDown=AccessTools.FieldRefAccess<CarControl,float>("nudgedDownTimer");
@@ -199,11 +200,14 @@ public sealed partial class Plugin : BaseUnityPlugin {
         return Profile.Buttons[key].Value.Length>0?key:up?"RB":"LB";
     }
     void Shifts() {
-        if(Profile.Direction.Value==Selection.HPattern) { ReadGate(Car.vehicle.gearbox); return; }
-        ResetGate();
         var g=Car.vehicle.gearbox;
         bool up=Btn(ShiftKey(true),true), down=Btn(ShiftKey(false),true);
         float speed=Car.vehicle.speed, gas=Profile.Throttle(Hardware);
+        if(Profile.Direction.Value==Selection.HPattern) {
+            ReadGate(g);
+            if(up!=down) ShiftHPattern(g,up);
+            return;
+        }
         if(Profile.Direction.Value==Selection.Toggle && Btn("Direction",true)) {
             Direction=DrivingRules.SelectDirection(Direction,Direction<0?1:-1,speed,gas);
             return;
@@ -211,7 +215,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
         if(up==down) return;
         if(Profile.Direction.Value==Selection.Sequential &&
            (Direction<=0 || (down && g.inGear==1 && g.targetGear==1))) {
-            Direction=DrivingRules.SelectDirection(Direction,Direction+(up?1:-1),speed,gas);
+            Direction=DrivingRules.SelectDirection(Direction,up?1:-1,speed,gas);
         } else if(Direction==1) {
             if(up && g.ChangeUp()) NudgedUp(Car)=1f;
             if(down && g.ChangeDown()) NudgedDown(Car)=1f;

@@ -190,6 +190,29 @@ internal static class Pedals {
     }
 }
 
+[HarmonyPatch(typeof(RacingContext),"Contextualise")]
+internal static class WheelGearDisplay {
+    static void Postfix(RacingContext __instance,string key,ref object __result) {
+        var p=Plugin.P;
+        if(key=="Gear" && p.Mode==Mode.Wheel && p.Direction<=0 && p.Racing &&
+           p.OwnCar(p.Car) && p.Car.vehicle.racingContext==__instance)
+            __result=p.Direction<0?"R":"N";
+    }
+}
+
+// Automatic-gear layouts normally hide this stock speedometer element.
+[HarmonyPatch(typeof(SetSKUDotVis),"Pump")]
+internal static class WheelGearVisibility {
+    static bool Prefix(SetSKUDotVis __instance) {
+        var p=Plugin.P;
+        if(p.Mode!=Mode.Wheel || !p.Racing || !p.OwnCar(p.Car) || __instance.name!="GEAR INDICATOR") return true;
+        var canvas=p.Car.vehicle.racingContext.hudCanvas;
+        if(!canvas || !__instance.transform.IsChildOf(canvas.transform)) return true;
+        if(!__instance.gameObject.activeSelf) __instance.gameObject.SetActive(true);
+        return false;
+    }
+}
+
 [HarmonyPatch(typeof(Gearbox),"BeginRace")]
 internal static class RaceStart {
     static void Postfix(Gearbox __instance) {

@@ -103,7 +103,7 @@ internal sealed class Profile {
         InGameJoystickButtons=cfg.Bind("Display","In-game joystick buttons",false,"Show physical joystick button numbers in wheel-mode game prompts.");
         AutoReverseCamera=cfg.Bind("Camera","Automatic reverse camera",false,"Use the original chase-camera swing while backing up.");
         Enabled=cfg.Bind("Wheel","Enabled",true,"Enable calibrated wheel driving.");
-        Direction=cfg.Bind("Wheel","Direction selection",Selection.Toggle,"Toggle, sequential R-N-1, or maintained H-pattern gates.");
+        Direction=cfg.Bind("Wheel","Direction selection",Selection.Toggle,"Toggle, sequential R-1, or maintained H-pattern gates.");
         Gain=Setting(cfg,"Strength",0.2f); Damping=Setting(cfg,"Damping",0.12f);
         Surface=Setting(cfg,"Surface",0.2f); Impact=Setting(cfg,"Impact",0.3f);
         OnCenter=Setting(cfg,"On-center feel",0.45f);
