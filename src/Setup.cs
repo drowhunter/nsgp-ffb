@@ -53,7 +53,7 @@ public sealed partial class Plugin {
                     state.background=panelBackground; state.textColor=Color.white;
                 }
             }
-            panel=GUI.Window(872019,panel,DrawPanel,"New Star GP | Wheel setup",panelStyle);
+            panel=GUI.Window(872019,panel,DrawPanel,"New Star GP | Wheel setup " + ModVersion.Number,panelStyle);
             GUI.matrix=previousMatrix;
         } else if(Mode==Mode.Wheel && OwnCar(Car) && Direction<=0 && Racing)
             GUI.Box(GearBadge(),Direction==0?"N":"R");
@@ -76,6 +76,14 @@ public sealed partial class Plugin {
             DrawForceSettings();
         }
         GUILayout.EndScrollView();
+        if(setupTab==2) {
+            // Reserve the same space on every IMGUI pass so help never moves the controls.
+            var area=GUILayoutUtility.GetRect(1,GUI.skin.label.lineHeight*2+8,GUILayout.ExpandWidth(true));
+            if(Event.current.type==EventType.Repaint) {
+                string tip=navVisible && focusedForceTip!=null?focusedForceTip:GUI.tooltip;
+                if(!string.IsNullOrEmpty(tip)) GUI.Label(area,tip,forceHelpStyle);
+            }
+        }
         GUILayout.BeginHorizontal();
         string status="Bind steering, accelerator and brake to drive.";
         if(Profile.Ready(Hardware)) {
@@ -110,26 +118,38 @@ public sealed partial class Plugin {
         if(showStickAxes) for(int i=0;i<XboxButton.StickAxes.Length;i++)
             if(Profile.ExtraAxes.TryGetValue(XboxButton.StickAxes[i],out var axis)) AxisRow(axis,XboxButton.StickLabels[i],true);
     }
-    void ForceSlider(string label,BepInEx.Configuration.ConfigEntry<float> setting,float min=0,float max=1) {
+    string focusedForceTip;
+    GUIStyle forceHelpStyle;
+    void ForceTip(Rect area,string tip) {
+        if(Event.current.type!=EventType.Repaint) return;
+        GUI.Label(area,new GUIContent("",tip),GUIStyle.none);
+        if(navVisible && navIndex==navOrdinal-1 && GUI.enabled) focusedForceTip=tip;
+    }
+    void ForceSlider(string label,BepInEx.Configuration.ConfigEntry<float> setting,string tip,float min=0,float max=1) {
         GUILayout.BeginHorizontal();
         GUILayout.Label(label,GUILayout.Width(175));
         GUILayout.Label(max==1?setting.Value.ToString("P0"):setting.Value.ToString("0.0")+" × load",GUILayout.Width(85));
         setting.Value=MenuSlider(setting.Value,min,max);
         GUILayout.EndHorizontal();
+        ForceTip(GUILayoutUtility.GetLastRect(),tip);
     }
     void DrawForceSettings() {
+        if(forceHelpStyle==null) forceHelpStyle=new GUIStyle(GUI.skin.label) {wordWrap=true};
+        focusedForceTip=null;
         DrawFfbDevice();
-        ForceSlider("Master strength",Profile.Gain);
-        ForceSlider("Self-aligning torque",Profile.Align);
-        ForceSlider("On-center feel",Profile.OnCenter);
-        ForceSlider("Steering smoothing",Profile.Smoothing);
-        ForceSlider("Wheel damping",Profile.Damping);
-        ForceSlider("Road texture",Profile.Surface);
-        ForceSlider("Tire impacts",Profile.Bump);
-        ForceSlider("Tire impact threshold",Profile.BumpThreshold,0.1f,3);
-        ForceSlider("Collision impacts",Profile.Impact);
+        ForceSlider("Master strength",Profile.Gain,"Scales all driving forces together. Raise this if steering, bumps, and collisions all feel too weak.");
+        ForceSlider("Self-aligning torque",Profile.Align,"Raise this for a stronger pull toward the direction of travel. The pull eases as the front tires lose grip.");
+        ForceSlider("On-center feel",Profile.OnCenter,"Adds resistance to small steering inputs near straight ahead while moving. Raise it if the center feels loose.");
+        ForceSlider("Steering smoothing",Profile.Smoothing,"Higher values soften abrupt changes in steering force. Lower values make grip changes feel more immediate.");
+        ForceSlider("Wheel damping",Profile.Damping,"Resists quick wheel movements. Raise it to steady rapid corrections or lower it for a freer wheel.");
+        ForceSlider("Road texture",Profile.Surface,"Controls the fine vibration from rough surfaces and front-tire scrub.");
+        ForceSlider("Tire impacts",Profile.Bump,"Sets how strong a bump feels when tire load rises sharply, such as when crossing a kerb.");
+        ForceSlider("Tire impact threshold",Profile.BumpThreshold,"Sets how sharply tire load must rise to trigger a bump. Lower it to feel smaller bumps.",0.1f,3);
+        ForceSlider("Collision impacts",Profile.Impact,"Sets the strength of the kick when the car hits a wall or another car.");
         Profile.Invert.Value=MenuToggle(Profile.Invert.Value," Invert force direction");
+        ForceTip(GUILayoutUtility.GetLastRect(),"Reverses the direction of every force. Toggle this if the wheel pulls farther into a turn instead of unwinding.");
         bool test=MenuHold("Hold for low-force output test");
+        ForceTip(GUILayoutUtility.GetLastRect(),"Hold to apply a small constant force to the selected wheel. Release to stop.");
         if(test && focused) { TestRunning=true; Hardware.Torque(Profile.Output.Value,Mathf.Min(0.06f,Profile.Gain.Value)*(Profile.Invert.Value?-1:1)); }
         else if(TestRunning) { TestRunning=false; StopForce(); }
     }
@@ -151,6 +171,7 @@ public sealed partial class Plugin {
         bool enabled=GUI.enabled;
         GUI.enabled=enabled && available;
         if(MenuButton(caption+(showFfbDevices?"  \u25B4":"  \u25BE"))) showFfbDevices=!showFfbDevices;
+        ForceTip(GUILayoutUtility.GetLastRect(),"Select the device that receives force feedback.");
         GUI.enabled=enabled;
         if(!available) showFfbDevices=false;
         if(!showFfbDevices) return;

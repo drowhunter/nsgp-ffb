@@ -7,6 +7,19 @@ param(
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
+    $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (!$cmake) {
+        $cmake = "$env:ProgramFiles\CMake\bin\cmake.exe"
+        if (!(Test-Path -LiteralPath $cmake -PathType Leaf)) {
+            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+            if (Test-Path -LiteralPath $vswhere) {
+                $cmake = & $vswhere -products '*' -find 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' | Select-Object -First 1
+            }
+            if (!$cmake -or !(Test-Path -LiteralPath $cmake -PathType Leaf)) {
+                throw 'Install CMake or the Visual Studio C++ CMake tools for Windows, then rerun the build.'
+            }
+        }
+    }
     $Game = (Resolve-Path $Game).Path
     $managed = Join-Path $Game 'NSGP_Data\Managed'
     $out = Join-Path $PSScriptRoot 'build\package'
@@ -14,9 +27,9 @@ try {
     New-Item -ItemType Directory -Force $plugin | Out-Null
     Expand-Archive -LiteralPath $Loader -DestinationPath $out -Force
     $core = Join-Path $out 'BepInEx\core'
-    cmake -S native -B build/native -A x64 "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$plugin"
+    & $cmake -S native -B build/native -A x64 "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$plugin"
     if ($LASTEXITCODE) { throw 'Native configuration failed' }
-    cmake --build build/native --config Release
+    & $cmake --build build/native --config Release
     if ($LASTEXITCODE) { throw 'Native compilation failed' }
     $sdk = (dotnet --list-sdks | Select-Object -Last 1)
     if ($sdk -notmatch '^(\S+) \[(.+)\]') { throw 'Install the .NET SDK' }
@@ -32,8 +45,16 @@ try {
     }
     (Get-FileHash "$managed\Assembly-CSharp.dll").Hash | Set-Content "$out\assembly-sha256.txt"
     Set-Content -LiteralPath (Join-Path $out "steam_appid.txt") -Value "2217580" -Encoding ascii
-    $archive=Join-Path $PSScriptRoot "build\NsgpWheel-1.9.1.zip"
-    Compress-Archive -LiteralPath @($plugin,(Join-Path $PSScriptRoot "README.md")) -DestinationPath $archive -Force
+    $version = (Get-Item "$plugin\NsgpWheel.dll").VersionInfo.ProductVersion
+    $archive=Join-Path $PSScriptRoot "build\NsgpWheel_${version}.zip"
+    $stage = New-Item -ItemType Directory (Join-Path $out "..\release-$([guid]::NewGuid())\NsgpWheel")
+    try {
+        Copy-Item -LiteralPath "$plugin\NsgpWheel.dll","$plugin\NsgpDirectInput.dll" -Destination $stage.FullName
+        Compress-Archive -LiteralPath @($stage.FullName,(Join-Path $PSScriptRoot "README.md")) -DestinationPath $archive -Force
+    } finally {
+        if ($stage.Parent.Parent.FullName -ne (Resolve-Path build).Path) { throw 'Unexpected release staging directory' }
+        $stage.Parent.Delete($true)
+    }
     if ($Deploy) {
         if (Get-Process NSGP -ErrorAction SilentlyContinue | Where-Object { !$_.Path -or $_.Path -eq (Join-Path $Game "NSGP.exe") }) { throw "Exit the target NSGP copy before deploying" }
         foreach ($file in Get-ChildItem $out -Recurse -File) {

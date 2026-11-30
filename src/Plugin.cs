@@ -9,7 +9,7 @@ using UnityEngine;
 namespace NsgpWheel {
 internal enum Mode { Keyboard, Gamepad, Wheel }
 
-[BepInPlugin("local.nsgp.directinput","New Star GP Wheel","1.9.1")]
+[BepInPlugin("local.nsgp.directinput","New Star GP Wheel",ModVersion.Number)]
 public sealed partial class Plugin : BaseUnityPlugin {
     internal static Plugin P;
     internal readonly Hardware Hardware=new Hardware();

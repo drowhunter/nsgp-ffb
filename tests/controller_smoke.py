@@ -156,8 +156,18 @@ def check_controller_tab():
                 raise RuntimeError("Capture closed the overlay or changed tabs")
     click(rect.right*.76,(rect.bottom-panel_height)/2+39*scale)
     await_state(lambda:"PASS force tab" in content(),"Force Feedback tab")
+    if "--ffb-help" in sys.argv:
+        # Master strength is the first slider under the device selector.
+        top=(rect.bottom-panel_height)/2
+        user.SetCursorPos(round(origin.x+rect.right*.58),round(origin.y+top+120*scale))
+
     time.sleep(.2)
     ImageGrab.grab((origin.x,origin.y,origin.x+rect.right,origin.y+rect.bottom),all_screens=True).save(root/f"build/force-{rect.right}x{rect.bottom}.png")
+
+    if "--ffb-help" in sys.argv:
+        tap_pad(vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_DOWN)
+        tap_pad(vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_DOWN)
+        ImageGrab.grab((origin.x,origin.y,origin.x+rect.right,origin.y+rect.bottom),all_screens=True).save(root/"build/force-controller-help.png")
 
 def tap_pad(button):
     focused()

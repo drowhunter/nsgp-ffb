@@ -36,6 +36,8 @@ Under **Force Feedback**, master strength scales all forces. Self-aligning torqu
 
 ## Install or remove
 
+Exit the game and run **NsgpWheel_0.1_Setup.exe**. Confirm the detected Steam installation or browse to the folder containing NSGP.exe. Setup follows the configured Doorstop preloader path for existing BepInEx 5 installations. On a clean install it sets up the bundled BepInEx 5.4.23.2 x64 loader offline.
+
 The plugin-only ZIP contains a **NsgpWheel** folder. With BepInEx 5 x64 installed beside `NSGP.exe`, extract this folder into `BepInEx/plugins`. Keep the managed and native DLLs together. Exit the game before updating. To remove the mod, remove that folder with the game closed. Remove its configuration file to clear stored bindings.
 
 The game log under `BepInEx/LogOutput.log` reports plugin loading, controller enumeration, axis masks, constant-force capability, mode transitions, and driver acquisition errors. A foreground-acquisition error can occur during an alt-tab. For a persistent error, check the wheel driver's device panel and whether another application owns the wheel.
@@ -45,13 +47,16 @@ The game log under `BepInEx/LogOutput.log` reports plugin loading, controller en
 Use PowerShell, a .NET SDK, CMake, Visual Studio with the x64 C++ toolchain and Windows SDK, and the BepInEx 5.4.23.2 Windows x64 ZIP. The build reads Unity, Rewired, and gameplay references from the supplied game copy and compiles against the actual shipped assembly. The decompiled solution is a source reference.
 
 ```powershell
-./build.ps1
+./build_release.ps1
+./build_installer.ps1
 ./tests/rules.ps1
 ./build.ps1 -Deploy
 ./launch.ps1
 ```
 
-Override the game directory and loader archive with `-Game` and `-Loader`. The default deployment target is the sibling `New Star GP/release` directory. Deployment checks existing loader files for conflicts and includes the game's Steam development app ID for launching the copy directly. The complete local install tree is in `build/package`. The plugin-only archive is `build/NsgpWheel-1.9.1.zip`.
+Override the game directory and loader archive with `-Game` and `-Loader`. The default deployment target is the sibling `New Star GP/release` directory. Deployment checks existing loader files for conflicts and includes the game's Steam development app ID for launching the copy directly. The complete local install tree is in `build/package`. The plugin-only archive is `build/NsgpWheel_0.1.zip`.
+
+Both release scripts accept the same game and loader overrides. The installer script also requires Inno Setup 6 with ISCC.exe on PATH and produces both the release ZIP and the installer EXE in build. Set the version in src/ModVersion.cs.
 
 ## Verification
 
