@@ -6,7 +6,7 @@ namespace NsgpWheel {
 internal sealed class XboxButton {
     internal readonly string Name;
     internal readonly string[] Aliases;
-    internal string Label => Name=="View"?"Select":Name=="Menu"?"Start":Name=="LS"?"Left Stick Click":Name=="RS"?"Right Stick Click":Name;
+    internal static string LabelFor(string name) => name=="View"?"Select":name=="Menu"?"Start":name=="LS"?"Left Stick Click":name=="RS"?"Right Stick Click":name;
     internal static readonly string[] StickAxes={"UI X","UI Y","RightStickX","RightStickY"};
     internal static readonly string[] StickLabels={"Left Stick X","Left Stick Y","Right Stick X","Right Stick Y"};
     internal static readonly string[] Directions={"Left Stick Right","Left Stick Left","Left Stick Up","Left Stick Down","Right Stick Right","Right Stick Left","Right Stick Up","Right Stick Down"};

@@ -2,8 +2,8 @@
 AppId=NsgpWheel
 AppName=New Star GP Wheel
 AppVersion={#ModVersion}
-VersionInfoVersion={#ModVersion}.0.0
-VersionInfoProductVersion={#ModVersion}.0.0
+VersionInfoVersion={#ModVersion}.0
+VersionInfoProductVersion={#ModVersion}.0
 VersionInfoProductTextVersion={#ModVersion}
 VersionInfoTextVersion={#ModVersion}
 DefaultDirName={code:DetectGame}
@@ -33,6 +33,7 @@ Source: "{#LoaderDir}\BepInEx\core\*"; DestDir: "{app}\BepInEx\core"; Flags: ign
 Source: "licenses\*.txt"; DestDir: "{app}\BepInEx\licenses"; Check: NeedsLoader
 Source: "licenses\UnityDoorstop-4.3.0-source.zip"; DestDir: "{app}\BepInEx\licenses"; Check: NeedsLoader
 Source: "{#PluginDir}\NsgpWheel.dll"; DestDir: "{code:ModDirectory}"; Flags: ignoreversion
+Source: "{#PluginDir}\README.md"; DestDir: "{code:ModDirectory}"; Flags: ignoreversion
 Source: "{#PluginDir}\NsgpDirectInput.dll"; DestDir: "{code:ModDirectory}"; Flags: ignoreversion
 
 [Code]

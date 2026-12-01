@@ -11,8 +11,9 @@ def main(setup):
     release = setup.with_name(setup.name.replace("_Setup.exe", ".zip"))
     with zipfile.ZipFile(release) as archive:
         payload = {Path(n).name: archive.read(n) for n in archive.namelist()
-                   if n.endswith(".dll")}
-    assert set(payload) == {"NsgpWheel.dll", "NsgpDirectInput.dll"}
+                   if n.startswith("NsgpWheel/") and not n.endswith("/")}
+    assert set(payload) == {"NsgpWheel.dll", "NsgpDirectInput.dll", "README.md"}
+    assert payload["README.md"] == (Path(__file__).resolve().parents[1] / "README.md").read_bytes()
 
     def install(folder, success=True):
         log = folder.parent / "setup.log"

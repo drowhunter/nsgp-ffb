@@ -77,7 +77,7 @@ internal static class WheelAxes {
             if(__result!=0 || stick>=2) return false;
         }
         if(action=="Fuel") {
-            __result=p.Profile.TriggerValue(p.Hardware,"RT")-p.Profile.TriggerValue(p.Hardware,"LT");
+            __result=p.Profile.ButtonAxisValue(p.Hardware,"RT")-p.Profile.ButtonAxisValue(p.Hardware,"LT");
             return false;
         }
         string positive=XboxButton.ForAction(action,false), negative=XboxButton.ForAction(action,true);
@@ -163,6 +163,7 @@ internal static class Pedals {
     }
     static float MinimumThrottle(float minimum,float demand,CarControl c) => Plugin.P.Driving(c)?demand:Mathf.Max(minimum,demand);
     static readonly AccessTools.FieldRef<CarControl,bool> WasBraking=AccessTools.FieldRefAccess<CarControl,bool>("wasBraking");
+    const float PedalBrakeMultiplier=1.30f;
     static bool Apply(CarControl c) {
         var p=Plugin.P;
         if(!p.Driving(c)) return false;
@@ -184,7 +185,7 @@ internal static class Pedals {
             int index=((int)v.trackCounter.racePosition.y%length+length)%length;
             cornerSpeed=c.handling.GetSpeedForCurve(Mathf.Abs(track.curves[index]),v.fuelTank.contents);
         }
-        v.brakes.Apply(brake,v.speed,cornerSpeed);
+        v.brakes.Apply(c.forceBrake?1:brake*PedalBrakeMultiplier,v.speed,cornerSpeed);
         if(TWK.ManualGearsActive==0 && v.gearbox.inputRpm<v.engine.changeDownRPM) v.gearbox.ChangeDown();
         return true;
     }

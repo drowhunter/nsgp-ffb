@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using BepInEx.Configuration;
 
 namespace NsgpWheel {
@@ -8,8 +9,14 @@ internal sealed class PersonalSettings {
         this.active=active;
         string path=Path.ChangeExtension(active.ConfigFilePath,"defaults");
         if(!File.Exists(path)) {
-            if(File.Exists(active.ConfigFilePath)) File.Copy(active.ConfigFilePath,path);
-            else using(File.Create(path)) {}
+            bool hasSettings=File.Exists(active.ConfigFilePath) && File.ReadLines(active.ConfigFilePath)
+                .Any(line=>line.TrimStart().StartsWith("["));
+            if(hasSettings) File.Copy(active.ConfigFilePath,path);
+            else {
+                using(var source=typeof(PersonalSettings).Assembly.GetManifestResourceStream("NsgpWheel.factory-defaults.cfg"))
+                using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write))
+                    source.CopyTo(output);
+            }
         }
         defaults=new ConfigFile(path,false) { SaveOnConfigSet=false };
     }

@@ -68,14 +68,14 @@ public sealed partial class Plugin {
         if(Profile.Ready(Hardware)) {
             status="Ready to drive";
             if(Profile.Direction.Value==Selection.Sequential && Direction==0) {
-                string button=XboxButton.PhysicalLabel(Profile.Buttons[ShiftKey(true)].Value);
+                string button=Profile.BindingDisplay(ShiftKey(true));
                 status=button=="Unbound"?"Neutral. Bind Shift up to engage first gear.":"Neutral. Release accelerator and press Shift up ("+button+") for first gear.";
             } else if(Profile.Direction.Value==Selection.HPattern) {
                 int gear=SelectedGate();
                 status=gear==OverlappingGates?"Multiple shifter gates active.":gear==0 && Direction!=0?"No gate selected. Starting gear or paddle direction active.":gear==0?"Shifter in neutral. Select a gear to drive.":"Shifter in "+(gear<0?"reverse":"gear "+gear);
             }
         }
-        GUILayout.Label((captureButton!=null || captureAxis!=null)?"Hold B or press Esc to cancel":navVisible?"D-pad / stick: move   A: select   B: back   LB / RB: tabs":status);
+        GUILayout.Label(AutoBinding?"Press S to skip or Esc to cancel":(captureButton!=null || captureAxis!=null)?"Hold B or press Esc to cancel":navVisible?"D-pad / stick: move   A: select   B: back   LB / RB: tabs":status);
         if(MenuButton("Close (F8)",GUILayout.Width(120))) {
             if(navVisible) closeOnRelease=true; else SetSetup(false);
         }
@@ -89,7 +89,11 @@ public sealed partial class Plugin {
         Profile.AutoReverseCamera.Value=MenuToggle(Profile.AutoReverseCamera.Value," Automatic reverse camera");
         Profile.AntiAliasing.Value=MenuToggle(Profile.AntiAliasing.Value," Anti-aliasing (4x MSAA)");
         GUILayout.Label("Select Detect, move one axis, then record its positions using the buttons below.");
-        AxisRow(Profile.Steer,"Steering",true); AxisRow(Profile.Gas,"Accelerator",false); AxisRow(Profile.Brake,"Brake",false);
+        AxisRow(Profile.Steer,"Wheel",true,true);
+        GUILayout.BeginHorizontal();
+        PedalColumn(Profile.Brake,"Brake");
+        PedalColumn(Profile.Gas,"Gas");
+        GUILayout.EndHorizontal();
         GUILayout.Label("For a combined pedal axis, bind it twice. Record rest and full travel for each pedal.");
         if(MenuButton("Shifter mode: "+Profile.Direction.Value))
             Profile.Direction.Value=(Selection)(((int)Profile.Direction.Value+1)%3);
@@ -174,42 +178,22 @@ public sealed partial class Plugin {
         }
         GUI.enabled=enabled;
     }
-    void ButtonRow(string key,string caption) {
-        var entry=Profile.Buttons[key];
-        string value=entry.Value;
-        int split=value.LastIndexOf('/');
-        var device=split<1?null:Hardware.Find(value.Substring(0,split));
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(caption,GUILayout.Width(180));
-        string display=(split<1?"":(device?.Name??"Missing device")+" / ")+XboxButton.PhysicalLabel(value);
-        if(split<1 && (key=="Shift up" || key=="Shift down")) {
-            string fallback=ShiftKey(key=="Shift up");
-            display=fallback+" / "+XboxButton.PhysicalLabel(Profile.Buttons[fallback].Value);
-        }
-        GUILayout.Label(display);
-        ResetBinding(entry);
-        if(MenuButton(captureButton==key?"Cancel":"Bind",GUILayout.Width(105))) {
-            captureAxis=null; captureButton=captureButton==key?null:key;
-        }
-        if(MenuButton("Clear",GUILayout.Width(55))) { entry.Value=""; captureButton=null; }
-        GUILayout.EndHorizontal();
+    void PedalColumn(Axis axis,string label) {
+        GUILayout.BeginVertical(GUI.skin.box,GUILayout.Width((panel.width-56)/2));
+        AxisRow(axis,label,false,true);
+        GUILayout.EndVertical();
     }
-    void AxisRow(Axis a,string label,bool steer) {
+    void AxisRow(Axis a,string label,bool steer,bool meter=false) {
         var d=Hardware.Find(a.Device.Value);
         int i=a.Index.Value;
         GUILayout.BeginHorizontal();
-        GUILayout.Label(label,GUILayout.Width(90));
-        GUILayout.Label((d?.Name??(a.Device.Value==""?"Unbound":"Missing device"))+"  "+(i>=0 && i<8?axisNames[i]:"")+"  "+a.Read(Hardware).ToString("0.00"));
-        ResetBinding(a.Settings);
-        if((a==Profile.LT || a==Profile.RT) && a.Device.Value.Length>0 && MenuButton("Clear axis",GUILayout.Width(72))) {
-            a.Device.Value=""; a.Index.Value=-1; captureAxis=null;
-        }
-        if(MenuButton(captureAxis==a?"Move axis…":"Detect",GUILayout.Width(105))) {
-            captureAxis=a; captureButton=null; baseline.Clear();
-            foreach(var dev in Hardware.Devices.Values.Where(x=>x.Connected))
-                baseline[dev.Id]=(int[])dev.Values.Clone();
-        }
+        GUILayout.Label(label);
+        if(meter) GUILayout.Label("Dead zone "+Percent(a.Dead.Value));
+        ResetAndDetectAxis(a);
         GUILayout.EndHorizontal();
+        string device=(d?.Name??(a.Device.Value==""?"Unbound":"Missing device"))+"  "+(i>=0 && i<8?AxisNames[i]:"");
+        GUILayout.Label(meter?device:device+"  "+Percent(a.Read(Hardware)));
+        if(meter) DrawAxisMeter(a.Read(Hardware,false),a.Dead.Value,steer);
         if(d==null || !d.Connected || i<0 || i>=8) return;
         GUILayout.BeginHorizontal();
         if(MenuButton(steer?(label.EndsWith(" Y")?"Record down":"Record left"):"Record released")) a.Start.Value=d.Values[i];
@@ -217,11 +201,25 @@ public sealed partial class Plugin {
         if(MenuButton(steer?(label.EndsWith(" Y")?"Record up":"Record right"):"Record pressed")) a.End.Value=d.Values[i];
         GUILayout.EndHorizontal();
         GUILayout.BeginHorizontal();
-        GUILayout.Label("Dead zone "+a.Dead.Value.ToString("P0"),GUILayout.Width(125));
+        GUILayout.Label(meter?"Dead zone":"Dead zone "+Percent(a.Dead.Value));
         a.Dead.Value=MenuSlider(a.Dead.Value,0,0.4f);
         GUILayout.EndHorizontal();
     }
-    static readonly string[] axisNames={"X","Y","Z","Rx","Ry","Rz","Slider 1","Slider 2"};
+    void ResetAndDetectAxis(Axis a) {
+        ResetBinding(a.Settings);
+        if((a==Profile.LT || a==Profile.RT || a==Profile.LB || a==Profile.RB) && a.Device.Value.Length>0 && MenuButton("Clear axis",GUILayout.Width(72))) {
+            a.Device.Value=""; a.Index.Value=-1; captureAxis=null;
+        }
+        if(MenuButton(captureAxis==a?"Move axis…":"Detect",GUILayout.Width(105))) {
+            captureAxis=a; captureButton=null; RecordAxisBaseline();
+        }
+    }
+    void RecordAxisBaseline() {
+        baseline.Clear();
+        foreach(var dev in Hardware.Devices.Values.Where(x=>x.Connected))
+            baseline[dev.Id]=(int[])dev.Values.Clone();
+    }
+    internal static readonly string[] AxisNames={"X","Y","Z","Rx","Ry","Rz","Slider 1","Slider 2"};
     void Capture() {
         if(Input.GetKeyDown(KeyCode.Escape)) { ConsumeCapture(); showFfbDevices=false; captureAxis=null; captureButton=null; return; }
         foreach(var d in Hardware.Devices.Values) {
@@ -231,19 +229,23 @@ public sealed partial class Plugin {
                 if(b>=0) {
                     LogInfo("Bound "+captureButton+" to "+d.Name+" B"+(b+1));
                     Profile.Buttons[captureButton].Value=d.Id+"/"+b;
-                    ConsumeCapture(d,b); captureButton=null; return;
+                    ConsumeCapture(d,b); AdvanceButtonBinding(); return;
                 }
             }
+            var axis=captureAxis;
+            if(axis==null && (captureButton=="LB" || captureButton=="RB")) axis=Profile.ButtonAxis(captureButton);
             int[] start;
-            if(captureAxis==null || !baseline.TryGetValue(d.Id,out start)) continue;
+            if(axis==null || !baseline.TryGetValue(d.Id,out start)) continue;
             for(int i=0;i<8;i++) if((d.Axes & (1<<i))!=0 && Mathf.Abs(d.Values[i]-start[i])>6500) {
-                if(captureAxis==Profile.LT || captureAxis==Profile.RT) {
-                    captureAxis.Start.Value=start[i];
-                    captureAxis.End.Value=d.Values[i]>start[i]?32767:-32767;
+                if(axis==Profile.LT || axis==Profile.RT || axis==Profile.LB || axis==Profile.RB) {
+                    axis.Start.Value=start[i];
+                    axis.End.Value=d.Values[i]>start[i]?32767:-32767;
                 }
-                captureAxis.Device.Value=d.Id; captureAxis.Index.Value=i;
-                if(captureAxis==Profile.Steer && d.Force && Profile.Output.Value=="") Profile.Output.Value=d.Id;
-                ConsumeCapture(); captureAxis=null; return;
+                axis.Device.Value=d.Id; axis.Index.Value=i;
+                if(axis==Profile.Steer && d.Force && Profile.Output.Value=="") Profile.Output.Value=d.Id;
+                ConsumeCapture();
+                if(AutoBinding) settlingAxis=axis;
+                captureAxis=null; AdvanceButtonBinding(); return;
             }
         }
     }

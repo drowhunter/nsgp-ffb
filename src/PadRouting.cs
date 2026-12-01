@@ -122,8 +122,7 @@ internal static class WheelPrompts {
                 if(!icons.TryGetValue(m.Groups[1].Value,out var key)) return m.Value.LocOrNot();
                 if(icon.key=="[P1_ACCELERATE]") return "(RT) Accelerator";
                 if(icon.key=="[P1_BRAKE]") return "(LT) Brake";
-                p.Profile.Buttons.TryGetValue(key,out var entry);
-                return "("+(key=="Menu"?"Start":key=="View"?"Select":key)+") "+XboxButton.PhysicalLabel(entry?.Value??"");
+                return "("+(key=="Menu"?"Start":key=="View"?"Select":key)+") "+p.Profile.BindingDisplay(key);
             }).Replace("("," (").Trim();
             Locale.Set("!"+icon.key,label,"");
         }

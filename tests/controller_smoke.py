@@ -94,6 +94,29 @@ def check_controller_tab():
         user.mouse_event(2,0,0,0,0)
         time.sleep(.12)
         user.mouse_event(4,0,0,0,0)
+    if "--axis-ui" in sys.argv:
+        # Capture the calibrated travel before the dead zone with opposite steering/pedal inputs.
+        for side in (-1,1):
+            pad.left_joystick(x_value=side*16384,y_value=0)
+            pad.left_trigger(value=190 if side>0 else 0)
+            pad.right_trigger(value=190 if side<0 else 0)
+            pad.update()
+            time.sleep(.5)
+            image=ImageGrab.grab((origin.x,origin.y,origin.x+rect.right,origin.y+rect.bottom),all_screens=True)
+            image.save(root/f"build/axis-setup-{side}.png")
+            # Both the wheel and the active pedal should fill on the commanded side.
+            from PIL import Image, ImageChops
+            delta=ImageChops.difference(image.convert("RGB"),Image.new("RGB",image.size,(255,201,48)))
+            channels=[channel.point(lambda v:255 if v<12 else 0) for channel in delta.split()]
+            yellow=ImageChops.multiply(ImageChops.multiply(channels[0],channels[1]),channels[2])
+            bounds=yellow.getbbox()
+            if bounds is None or bounds[3]-bounds[1]<100*scale:
+                raise RuntimeError("Expected both wheel and pedal travel in the setup meters")
+            if side<0 and bounds[2]>rect.right*.53 or side>0 and bounds[0]<rect.right*.47:
+                raise RuntimeError("Wheel or pedal meter filled on the wrong side")
+        pad.reset()
+        pad.update()
+        time.sleep(.25)
     if "--menu-pad" in sys.argv:
         tap_pad(vg.XUSB_BUTTON.XUSB_GAMEPAD_DPAD_DOWN)
         tap_pad(vg.XUSB_BUTTON.XUSB_GAMEPAD_A)
@@ -135,6 +158,85 @@ def check_controller_tab():
     pad.release_button(vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_THUMB)
     pad.update()
     await_state(lambda:"PASS controller X bound" in content(),"X binding")
+    if "--axis-ui" in sys.argv:
+        import configparser
+        def bind_axis(slot, art_x, travel):
+            click(left+(art_x-79)*unit,top+(68-51)*unit)
+            time.sleep(.25)
+            pad.right_joystick(x_value=travel,y_value=0)
+            pad.update()
+            def saved():
+                cfg=configparser.ConfigParser(interpolation=None,strict=False)
+                cfg.read(game/"BepInEx/config/local.nsgp.directinput.cfg",encoding="utf-8-sig")
+                return (cfg.get(slot+" axis","Device",fallback="")==device and
+                        int(cfg.get(slot+" axis","End",fallback="0"))*travel>0)
+            await_state(saved,slot+" axis binding")
+            pad.right_joystick(x_value=0,y_value=0)
+            pad.update()
+            time.sleep(.3)
+        bind_axis("LB",214,-32767)
+        bind_axis("RB",586,32767)
+        pad.right_joystick(x_value=30000,y_value=0)
+        pad.update()
+        await_state(lambda:"PASS force tab" in content(),"axis-operated right bumper")
+        pad.right_joystick(x_value=0,y_value=0)
+        pad.update()
+        time.sleep(.25)
+        pad.right_joystick(x_value=-30000,y_value=0)
+        pad.update()
+        time.sleep(.3)
+        pad.reset()
+        pad.update()
+        time.sleep(.2)
+        before=len(content())
+        click(left+(542-79)*unit,top+(149-51)*unit)
+        await_state(lambda:"Listening for X binding" in content()[before:],"axis-operated left bumper")
+    if "--auto-bind" in sys.argv:
+        panel_width=min(1000,rect.right/scale*.96)
+        list_width=min(340,max(185,panel_width*.33))
+        center=(rect.right+panel_width*scale)/2-(14+list_width/2)*scale
+        header_y=(rect.bottom-panel_height)/2+131*scale
+        def key(code):
+            focused()
+            user.keybd_event(code,0,0,0)
+            try:
+                time.sleep(.12)
+            finally:
+                user.keybd_event(code,0,2,0)
+        def advance(action, target):
+            start=len(content())
+            action()
+            await_state(lambda:f"Listening for {target} binding" in content()[start:],target)
+        advance(lambda:click(center,header_y),"A")
+        advance(lambda:tap_pad(vg.XUSB_BUTTON.XUSB_GAMEPAD_B),"B")
+        advance(lambda:key(ord("S")),"X")
+        key(0x1b)
+        time.sleep(.2)
+        advance(lambda:click(center,header_y),"A")
+        advance(lambda:click(center-list_width*.22*scale,header_y+24*scale),"B")
+        click(center+list_width*.22*scale,header_y+24*scale)
+        time.sleep(.2)
+        advance(lambda:click(center,header_y),"A")
+        # Walk the visible H-pattern list to its final gate, keeping existing assignments.
+        slots=["B","X","Y","LB","RB","LT","RT","View","Menu","LS","RS",
+               "D-pad Up","D-pad Down","D-pad Left","D-pad Right"]
+        slots += [side+" Stick "+direction for side in ("Left","Right")
+                  for direction in ("Right","Left","Up","Down")]
+        slots += ["Open mod menu","Boost shortcut","Direction","Shift up","Shift down","Reverse"]
+        slots += [f"Gear {i}" for i in range(1,8)]
+        for slot in slots:
+            advance(lambda:key(ord("S")),slot)
+            time.sleep(.15)
+        start=len(content())
+        tap_pad(vg.XUSB_BUTTON.XUSB_GAMEPAD_LEFT_SHOULDER)
+        await_state(lambda:"Bound Gear 7 to " in content()[start:],"final H-pattern binding")
+        cfg=(game/"BepInEx/config/local.nsgp.directinput.cfg").read_text(encoding="utf-8-sig")
+        for slot,index in (("A",1),("X",8),("Gear 6",16),("Gear 7",4)):
+            if not re.search(r"^"+slot+" = "+re.escape(device)+"/"+str(index)+r"\s*$",cfg,re.MULTILINE):
+                raise RuntimeError("Unexpected assignment after automatic binding for "+slot)
+        advance(lambda:click(center,header_y),"A")
+        key(0x1b)
+        print("Passed automatic binding through Gear 7, skip preservation, cancel, and restart")
     if "--menu-pad" in sys.argv:
         # Capture tab-next, back, and menu-toggle as A. Keep each held across GUI repaints.
         for physical, index in ((vg.XUSB_BUTTON.XUSB_GAMEPAD_RIGHT_SHOULDER,5),
@@ -219,6 +321,9 @@ def wheel_profile(device,bench,pedal_device=None):
             cfg.write_text(cfg.read_text().replace(f"Boost = {device}/9","Boost = ").replace(f"Gear 1 = {device}/11",f"Gear 1 = {device}/9").replace(f"Reverse = {device}/10",f"Reverse = {device}/0")+("\n[Wheel]\nDirection selection = Sequential\n" if "--sequential" in sys.argv else "\n[Wheel]\nDirection selection = HPattern\n"))
         if "--triggers" in sys.argv:
             cfg.write_text(cfg.read_text().replace("[Accelerator]", "[RT axis]").replace("[Brake]", "[LT axis]"))
+        if "--auto-bind" in sys.argv:
+            with cfg.open("a") as f:
+                f.write("\n[Wheel]\nDirection selection = HPattern\n")
         defaults.write_bytes(cfg.read_bytes())
         yield
     finally:

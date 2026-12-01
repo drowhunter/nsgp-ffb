@@ -36,14 +36,14 @@ internal sealed class Axis {
         if (steering) {
             bool right=(raw-Center.Value)*(long)(End.Value-Center.Value)>=0;
             x=(right?1:-1)*Mathf.InverseLerp(0,1,(raw-Center.Value)/(float)((right?End.Value:Start.Value)-Center.Value));
-        } else return DrivingRules.Pedal(raw,Start.Value,End.Value,Dead.Value);
+        } else return applyDeadZone?DrivingRules.Pedal(raw,Start.Value,End.Value,Dead.Value):Mathf.InverseLerp(Start.Value,End.Value,raw);
         return applyDeadZone?Mathf.Sign(x)*Mathf.InverseLerp(Dead.Value,1,Mathf.Abs(x)):x;
     }
 }
 internal enum Selection { Toggle, Sequential, HPattern }
 internal sealed class Profile {
     internal static readonly string[] Gates={"Reverse","Gear 1","Gear 2","Gear 3","Gear 4","Gear 5","Gear 6","Gear 7"};
-    internal readonly Axis Steer, Gas, Brake, LT, RT;
+    internal readonly Axis Steer, Gas, Brake, LT, RT, LB, RB;
     internal readonly ConfigEntry<string> Output;
     internal readonly ConfigEntry<bool> Enabled, Invert, AutoReverseCamera, InGameJoystickButtons;
     internal readonly ConfigEntry<bool> AntiAliasing;
@@ -98,6 +98,7 @@ internal sealed class Profile {
     internal Profile(ConfigFile active) {
         config=active;
         var cfg=settings=new PersonalSettings(active);
+        LB=new Axis(cfg,"LB axis",false); RB=new Axis(cfg,"RB axis",false);
         LT=new Axis(cfg,"LT axis",false); RT=new Axis(cfg,"RT axis",false);
         Steer=new Axis(cfg,"Steering",true); Gas=new Axis(cfg,"Accelerator",false); Brake=new Axis(cfg,"Brake",false);
         Output=cfg.Bind("Wheel","Force device","","DirectInput instance GUID.");
@@ -112,7 +113,7 @@ internal sealed class Profile {
         Align=Setting(cfg,"Self aligning torque",0.75f); Smoothing=Setting(cfg,"Steering smoothing",0.35f);
         Bump=Setting(cfg,"Tire impacts",0.65f);
         BumpThreshold=cfg.Bind("Force","Tire impact threshold",0.6f,new ConfigDescription("Minimum rise in tire load, in multiples of static wheel load.",new AcceptableValueRange<float>(0.1f,3f)));
-        Invert=cfg.Bind("Force","Invert",true,"Reverse the output polarity.");
+        Invert=cfg.Bind("Force","Invert",false,"Reverse the output polarity.");
         foreach(string name in new[]{"Open mod menu","Boost shortcut","Shift up","Shift down","Direction","Boost","Pause","Up","Down","Left","Right","Confirm","Back","Look back"})
             Buttons.Add(name,cfg.Bind("Buttons",name,"","Device GUID and zero-based button or hat direction."));
         foreach(string gate in Gates) Buttons.Add(gate,cfg.Bind("Buttons",gate,"","Maintained H-pattern gear position."));
@@ -120,7 +121,9 @@ internal sealed class Profile {
     static ConfigEntry<float> Setting(PersonalSettings c,string k,float v) => c.Bind("Force",k,v,new ConfigDescription(k,new AcceptableValueRange<float>(0,1)));
     internal bool Ready(Hardware hw) => Enabled.Value && Steer.Valid(hw) && (Gas.Valid(hw) || RT.Valid(hw)) && (Brake.Valid(hw) || LT.Valid(hw));
     internal bool Owns(string id) {
-        if (string.Equals(LT.Device.Value,id,StringComparison.OrdinalIgnoreCase) ||
+        if (string.Equals(LB.Device.Value,id,StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(RB.Device.Value,id,StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(LT.Device.Value,id,StringComparison.OrdinalIgnoreCase) ||
             string.Equals(RT.Device.Value,id,StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Steer.Device.Value,id,StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Output.Value,id,StringComparison.OrdinalIgnoreCase) ||
@@ -129,10 +132,18 @@ internal sealed class Profile {
         foreach(var b in Buttons) if(!XboxButton.ByAction.ContainsKey(b.Key) && b.Value.Value.StartsWith(id+"/",StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
-    internal Axis Trigger(string name) => name=="LT"?LT:name=="RT"?RT:null;
-    internal float TriggerValue(Hardware hw,string key) => Mathf.Max(Trigger(key).Read(hw),Button(hw,key,false)?1:0);
-    internal float Throttle(Hardware hw) => Mathf.Max(Gas.Read(hw),TriggerValue(hw,"RT"));
-    internal float Braking(Hardware hw) => Mathf.Max(Brake.Read(hw),TriggerValue(hw,"LT"));
+    internal Axis ButtonAxis(string name) => name=="LT"?LT:name=="RT"?RT:name=="LB"?LB:name=="RB"?RB:null;
+    internal string BindingDisplay(string key) {
+        string button=Buttons.TryGetValue(key,out var entry)?entry.Value:"";
+        var axis=ButtonAxis(key);
+        if(axis==null || axis.Device.Value.Length==0 || axis.Index.Value<0 || axis.Index.Value>=Plugin.AxisNames.Length)
+            return XboxButton.PhysicalLabel(button);
+        string name=Plugin.AxisNames[axis.Index.Value];
+        return button.Length==0?name:XboxButton.PhysicalLabel(button)+" + "+name;
+    }
+    internal float ButtonAxisValue(Hardware hw,string key) => Mathf.Max(ButtonAxis(key).Read(hw),Button(hw,key,false)?1:0);
+    internal float Throttle(Hardware hw) => Mathf.Max(Gas.Read(hw),ButtonAxisValue(hw,"RT"));
+    internal float Braking(Hardware hw) => Mathf.Max(Brake.Read(hw),ButtonAxisValue(hw,"LT"));
     internal bool Button(Hardware hw,string key,bool edge) {
         return Query(hw,key,edge?"GetButtonDown":"GetButton");
     }

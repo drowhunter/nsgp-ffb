@@ -26,6 +26,7 @@ try {
     $plugin = Join-Path $out 'BepInEx\plugins\NsgpWheel'
     New-Item -ItemType Directory -Force $plugin | Out-Null
     Expand-Archive -LiteralPath $Loader -DestinationPath $out -Force
+    Copy-Item -LiteralPath "$PSScriptRoot/README.md" -Destination $plugin -Force
     $core = Join-Path $out 'BepInEx\core'
     & $cmake -S native -B build/native -A x64 "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$plugin"
     if ($LASTEXITCODE) { throw 'Native configuration failed' }
@@ -35,7 +36,7 @@ try {
     if ($sdk -notmatch '^(\S+) \[(.+)\]') { throw 'Install the .NET SDK' }
     $csc = Join-Path $Matches[2] "$($Matches[1])\Roslyn\bincore\csc.dll"
     $refs = @('mscorlib','System','System.Core','System.Xml','netstandard','Assembly-CSharp','Rewired_Core','UnityEngine','UnityEngine.CoreModule','UnityEngine.TextRenderingModule','UnityEngine.ImageConversionModule','UnityEngine.IMGUIModule','UnityEngine.InputLegacyModule','UnityEngine.PhysicsModule','UnityEngine.VehiclesModule','UnityEngine.UIModule','UnityEngine.UI') | ForEach-Object { "/reference:$managed\$_.dll" }
-    dotnet $csc /nologo /deterministic+ /target:library /nostdlib+ /optimize+ "/resource:$PSScriptRoot/assets/controller.png,NsgpWheel.controller.png" "/out:$plugin\NsgpWheel.dll" "/reference:$core\BepInEx.dll" "/reference:$core\0Harmony.dll" @refs @(Get-ChildItem src/*.cs | ForEach-Object FullName)
+    dotnet $csc /nologo /deterministic+ /target:library /nostdlib+ /optimize+ "/resource:$PSScriptRoot/assets/factory-defaults.cfg,NsgpWheel.factory-defaults.cfg" "/resource:$PSScriptRoot/assets/controller.png,NsgpWheel.controller.png" "/out:$plugin\NsgpWheel.dll" "/reference:$core\BepInEx.dll" "/reference:$core\0Harmony.dll" @refs @(Get-ChildItem src/*.cs | ForEach-Object FullName)
     if ($LASTEXITCODE) { throw 'Plugin compilation failed' }
     if ($BuildTests) {
         $testDir=Join-Path $PSScriptRoot "build\tests"
@@ -49,8 +50,8 @@ try {
     $archive=Join-Path $PSScriptRoot "build\NsgpWheel_${version}.zip"
     $stage = New-Item -ItemType Directory (Join-Path $out "..\release-$([guid]::NewGuid())\NsgpWheel")
     try {
-        Copy-Item -LiteralPath "$plugin\NsgpWheel.dll","$plugin\NsgpDirectInput.dll" -Destination $stage.FullName
-        Compress-Archive -LiteralPath @($stage.FullName,(Join-Path $PSScriptRoot "README.md")) -DestinationPath $archive -Force
+        Copy-Item -LiteralPath "$plugin\NsgpWheel.dll","$plugin\NsgpDirectInput.dll","$plugin\README.md" -Destination $stage.FullName
+        Compress-Archive -LiteralPath $stage.FullName -DestinationPath $archive -Force
     } finally {
         if ($stage.Parent.Parent.FullName -ne (Resolve-Path build).Path) { throw 'Unexpected release staging directory' }
         $stage.Parent.Delete($true)

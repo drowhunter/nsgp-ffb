@@ -4,9 +4,9 @@ using UnityEngine;
 namespace NsgpWheel {
 public sealed partial class Plugin {
     readonly float[] stickAxes=new float[4];
-    readonly bool[] stickHeld=new bool[10], stickPrevious=new bool[10];
-    readonly int[] stickLongFrame=new int[10];
-    readonly float[] stickPressedAt=new float[10];
+    readonly bool[] stickHeld=new bool[12], stickPrevious=new bool[12];
+    readonly int[] stickLongFrame=new int[12];
+    readonly float[] stickPressedAt=new float[12];
 
     void SampleSticks() {
         for(int i=0;i<stickAxes.Length;i++) {
@@ -17,8 +17,8 @@ public sealed partial class Plugin {
                 SampleButton(d,(side==0?axis:-axis)>0.5f);
             }
         }
-        SampleButton(8,Profile.TriggerValue(Hardware,"LT")>0.5f);
-        SampleButton(9,Profile.TriggerValue(Hardware,"RT")>0.5f);
+        SampleButton(8,Profile.ButtonAxisValue(Hardware,"LT")>0.5f);
+        SampleButton(9,Profile.ButtonAxisValue(Hardware,"RT")>0.5f);
     }
     void SampleButton(int d,bool held) {
         stickPrevious[d]=stickHeld[d];
@@ -40,6 +40,8 @@ public sealed partial class Plugin {
     }
     internal bool PadButton(string name,string query) {
         if(name=="LT" || name=="RT") return SampledButton(name=="LT"?8:9,query);
+        if(name=="LB" && Profile.LB.Index.Value>=0) return SampledButton(10,query);
+        if(name=="RB" && Profile.RB.Index.Value>=0) return SampledButton(11,query);
         return Profile.Query(Hardware,name,query);
     }
     bool SampledButton(int direction,string query) {

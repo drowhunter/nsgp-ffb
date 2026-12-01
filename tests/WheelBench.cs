@@ -179,6 +179,16 @@ public sealed class WheelBench : BaseUnityPlugin {
         // Use a separate config directory so the fixture cannot touch the driver's profiles.
         var folder=System.IO.Directory.CreateDirectory(System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid().ToString("N")));
         try {
+            var fresh=new BepInEx.Configuration.ConfigFile(System.IO.Path.Combine(folder.FullName,"fresh.cfg"),false);
+            var profileType=Read(plugin,"Profile").GetType();
+            var freshProfile=Activator.CreateInstance(profileType,Fields,null,new object[]{fresh},null);
+            profileType.GetMethod("RegisterActions",Fields).Invoke(freshProfile,null);
+            if(fresh["Force","Invert"].GetSerializedValue()!="false" ||
+               fresh["Wheel","Direction selection"].GetSerializedValue()!="Sequential" ||
+               fresh["Brake","Axis"].GetSerializedValue()!="4" ||
+               fresh["Accelerator","Axis"].GetSerializedValue()!="3" ||
+               fresh["Xbox controller","A"].GetSerializedValue()!="{C5B3FBB0-815B-11F1-8004-444553540000}/32")
+                throw new Exception("Fresh config did not load the supplied Steam defaults");
             var path=System.IO.Path.Combine(folder.FullName,"active.cfg");
             var cfg=new BepInEx.Configuration.ConfigFile(path,false);
             var axis=cfg.Bind("Steering","Device","wheel A","");
@@ -492,14 +502,19 @@ public sealed class WheelBench : BaseUnityPlugin {
                 if(!apply(c)) throw new Exception("Wheel brake branch was skipped");
                 Equal(c.motor,0,"stopped drive demand");
             }
-            Equal(v.wheels[0].wheel.brakeTorque,500,"full brake");
+            Equal(v.wheels[0].wheel.brakeTorque,650,"full pedal brake");
             axes[2]=-16384; apply(c);
             float half=v.wheels[0].wheel.brakeTorque;
-            if(half<220 || half>265) throw new Exception("Half pedal produced "+half+" brake torque");
+            if(half<286 || half>344.5f) throw new Exception("Half pedal produced "+half+" brake torque");
+            c.forceBrake=true;
+            apply(c);
+            Equal(v.wheels[0].wheel.brakeTorque,500,"game-forced braking");
+            c.forceBrake=false;
             axes[2]=32767; Set(p,"Direction",-1); apply(c);
             Equal(c.motor,-1,"reverse throttle");
             Equal(v.wheels[0].wheel.brakeTorque,0,"released brake");
             axes[2]=-32767; apply(c); Equal(c.motor,0,"reverse braking");
+            Equal(v.wheels[0].wheel.brakeTorque,650,"reverse pedal brake");
             Set(p,"Direction",0); axes[2]=32767; apply(c); Equal(c.motor,0,"neutral");
             CheckCamera(p,profile,device,c,body);
             CheckShifts(p,profile,device,c,axes);

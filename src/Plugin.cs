@@ -85,6 +85,8 @@ public sealed partial class Plugin : BaseUnityPlugin {
         if(polled==Time.frameCount) return;
         polled=Time.frameCount; Hardware.Update();
         if(!focused) return;
+        SampleButton(10,Profile.ButtonAxisValue(Hardware,"LB")>0.5f);
+        SampleButton(11,Profile.ButtonAxisValue(Hardware,"RB")>0.5f);
         if(Input.GetKeyDown(KeyCode.F8)) { SetSetup(!Setup); return; }
         if(Setup) { NavigateMenu(); mouse=Input.mousePosition; return; }
         if(Btn("Open mod menu",true)) { SetSetup(true); return; }
@@ -96,6 +98,8 @@ public sealed partial class Plugin : BaseUnityPlugin {
         RefreshWheelAvailability();
         Device pressed=null;
         foreach(var d in Hardware.Devices.Values) if(d.Pressed()>=0 && Profile.Owns(d.Id)) { pressed=d; break; }
+        if(pressed==null && SampledButton(10,"GetButtonDown") && Profile.LB.Read(Hardware)>.5f) pressed=Hardware.Find(Profile.LB.Device.Value);
+        if(pressed==null && SampledButton(11,"GetButtonDown") && Profile.RB.Read(Hardware)>.5f) pressed=Hardware.Find(Profile.RB.Device.Value);
         Joystick pad=null;
         foreach(var j in ReInput.controllers.Joysticks) {
             if(j.GetAnyButtonDown() && !OwnedByOther(j.id)) { pad=j; break; }
@@ -190,7 +194,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
     internal bool OwnCar(CarControl c) => c && c.vehicle && c.vehicle.racingContext && c.player!=null && c.player.id==0 && !c.selfDrive;
     internal bool Driving(CarControl c) => focused && Mode==Mode.Wheel && !Setup && OwnCar(c) && c.enabled && c.vehicle.allowDriving && !c.scriptedMove && !c.pitting;
     internal bool Racing => Time.timeScale>0 && TWK.RacePaused==0 && TWK.RewindBackingUp==0 && TWK.RewindActive==0 && TWK.RaceState=="Racing";
-    internal bool Btn(string n,bool edge=false) => Profile.Button(Hardware,n,edge);
+    internal bool Btn(string n,bool edge=false) => n=="LB" || n=="RB"?PadButton(n,edge?"GetButtonDown":"GetButton"):Profile.Button(Hardware,n,edge);
     internal void Observe(CarControl c) {
         if(!OwnCar(c) || Car==c) return;
         Car=c; ResetGate(); Direction=1; StopForce();

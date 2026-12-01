@@ -10,14 +10,21 @@ public sealed partial class Plugin {
     bool openingButtonHeld, navVisible, navActivate, scrollToFocus, closeOnRelease, holdTest;
     float nextMove, backStarted;
     string pendingBackBinding;
+    Axis settlingAxis;
     Device capturedDevice;
     int capturedIndex, settlePolls;
     void ConsumeCapture(Device device=null,int button=-1) {
+        settlingAxis=null;
         capturedDevice=device; capturedIndex=button; settlePolls=2;
         navActivate=false; navDelta=0; holdTest=false; closeOnRelease=false;
         pendingBackBinding=null;
     }
     bool CaptureSettling() {
+        if(settlingAxis!=null) {
+            if(settlingAxis.Read(Hardware,false)>.08f) return true;
+            if(AutoBinding && (captureButton=="LB" || captureButton=="RB")) RecordAxisBaseline();
+            settlingAxis=null;
+        }
         if(capturedDevice!=null && capturedDevice.Connected && capturedDevice.Buttons[capturedIndex]!=0) return true;
         capturedDevice=null;
         if(settlePolls==0) return false;
@@ -57,14 +64,14 @@ public sealed partial class Plugin {
     }
     static int AxisDirections(float value,int negative,int positive) => value<-.55f?negative:value>.55f?positive:0;
     void ResetMenuNavigation(bool open) {
-        navVisible=false; navActivate=false; navDelta=0; holdTest=false; closeOnRelease=false; pendingBackBinding=null;
-        openingButtonHeld=open && Btn("Open mod menu"); capturedDevice=null; settlePolls=0;
+        autoBindIndex=-1; navVisible=false; navActivate=false; navDelta=0; holdTest=false; closeOnRelease=false; pendingBackBinding=null;
+        openingButtonHeld=open && Btn("Open mod menu"); settlingAxis=null; capturedDevice=null; settlePolls=0;
         navIndex=0; selectedSlider=-1; menuControls.Clear();
         if(open) navHeld=MenuInput(); else navClosedFrame=Time.frameCount;
     }
     void ChangeMenuTab(int tab) {
         if(tab==setupTab) return;
-        setupTab=tab; captureAxis=null; captureButton=null; showFfbDevices=false;
+        autoBindIndex=-1; setupTab=tab; captureAxis=null; captureButton=null; showFfbDevices=false;
         navIndex=0; selectedSlider=-1; navActivate=false; holdTest=false; navDelta=0; scrollToFocus=true;
         if(TestRunning) { TestRunning=false; StopForce(); }
     }
@@ -75,6 +82,12 @@ public sealed partial class Plugin {
         if(openingButtonHeld) {
             if(Btn("Open mod menu")) return;
             openingButtonHeld=false;
+        }
+        if(AutoBinding) {
+            if(Input.GetKeyDown(KeyCode.Escape)) { StopAutoBinding(); return; }
+            if(Input.GetKeyDown(KeyCode.S)) { AdvanceButtonBinding(); return; }
+            if(!CaptureSettling()) Capture();
+            return;
         }
         if(CaptureSettling()) return;
         if(captureButton!=null || captureAxis!=null) {
