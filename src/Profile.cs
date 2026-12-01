@@ -46,6 +46,7 @@ internal sealed class Profile {
     internal readonly Axis Steer, Gas, Brake, LT, RT;
     internal readonly ConfigEntry<string> Output;
     internal readonly ConfigEntry<bool> Enabled, Invert, AutoReverseCamera, InGameJoystickButtons;
+    internal readonly ConfigEntry<bool> AntiAliasing;
     internal readonly ConfigEntry<float> Gain,Damping,Surface,Impact,Align,OnCenter,Smoothing,Bump,BumpThreshold;
     internal readonly ConfigEntry<Selection> Direction;
     internal readonly Dictionary<string,ConfigEntry<string>> Buttons = new Dictionary<string,ConfigEntry<string>>();
@@ -102,6 +103,7 @@ internal sealed class Profile {
         Output=cfg.Bind("Wheel","Force device","","DirectInput instance GUID.");
         InGameJoystickButtons=cfg.Bind("Display","In-game joystick buttons",false,"Show physical joystick button numbers in wheel-mode game prompts.");
         AutoReverseCamera=cfg.Bind("Camera","Automatic reverse camera",false,"Use the original chase-camera swing while backing up.");
+        AntiAliasing=cfg.Bind("Graphics","Anti-aliasing",false,"Enable 4x multisample anti-aliasing.");
         Enabled=cfg.Bind("Wheel","Enabled",true,"Enable calibrated wheel driving.");
         Direction=cfg.Bind("Wheel","Direction selection",Selection.Toggle,"Toggle, sequential R-1, or maintained H-pattern gates.");
         Gain=Setting(cfg,"Strength",0.2f); Damping=Setting(cfg,"Damping",0.12f);

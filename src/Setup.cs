@@ -87,6 +87,7 @@ public sealed partial class Plugin {
         DrawProfiles();
         Profile.InGameJoystickButtons.Value=MenuToggle(Profile.InGameJoystickButtons.Value," In-game joystick buttons");
         Profile.AutoReverseCamera.Value=MenuToggle(Profile.AutoReverseCamera.Value," Automatic reverse camera");
+        Profile.AntiAliasing.Value=MenuToggle(Profile.AntiAliasing.Value," Anti-aliasing (4x MSAA)");
         GUILayout.Label("Select Detect, move one axis, then record its positions using the buttons below.");
         AxisRow(Profile.Steer,"Steering",true); AxisRow(Profile.Gas,"Accelerator",false); AxisRow(Profile.Brake,"Brake",false);
         GUILayout.Label("For a combined pedal axis, bind it twice. Record rest and full travel for each pedal.");

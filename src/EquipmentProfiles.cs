@@ -29,7 +29,7 @@ internal sealed class EquipmentProfiles {
             throw new ArgumentException("Choose a valid profile name of up to 60 characters.");
         return Path.Combine(directory,name+".xml");
     }
-    IEnumerable<ConfigEntryBase> Entries() => config.Keys.Select(k=>config[k]).Where(e=>e!=selection);
+    IEnumerable<ConfigEntryBase> Entries() => config.Keys.Where(k=>k.Section!="Graphics").Select(k=>config[k]).Where(e=>e!=selection);
     internal void Save(string name,bool create) {
         string path=PathFor(name);
         Directory.CreateDirectory(directory);

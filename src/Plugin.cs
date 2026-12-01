@@ -21,6 +21,10 @@ public sealed partial class Plugin : BaseUnityPlugin {
     internal CarControl Car;
     internal float LastSample=-100, Output, ImpactPulse;
     Harmony harmony;
+    int originalAntiAliasing;
+    void ApplyAntiAliasing(object sender,EventArgs args) {
+        QualitySettings.antiAliasing=Profile.AntiAliasing.Value?4:originalAntiAliasing;
+    }
     int polled=-1;
     bool watching, chosen, focused=true;
     Vector3 mouse, wheelBaseline;
@@ -57,6 +61,9 @@ public sealed partial class Plugin : BaseUnityPlugin {
         harmony=new Harmony("local.nsgp.directinput");
         try { harmony.PatchAll(typeof(Plugin).Assembly); }
         catch { harmony.UnpatchSelf(); Hardware.Dispose(); enabled=false; throw; }
+        originalAntiAliasing=QualitySettings.antiAliasing;
+        Profile.AntiAliasing.SettingChanged+=ApplyAntiAliasing;
+        if(Profile.AntiAliasing.Value) QualitySettings.antiAliasing=4;
         mouse=Input.mousePosition;
         Logger.LogInfo("Wheel plugin loaded; F8 opens setup.");
     }
@@ -228,6 +235,8 @@ public sealed partial class Plugin : BaseUnityPlugin {
         else { mouse=Input.mousePosition; foreach(var d in Hardware.Devices.Values) d.Connected=false; }
     }
     void OnDestroy() {
+        Profile.AntiAliasing.SettingChanged-=ApplyAntiAliasing;
+        if(Profile.AntiAliasing.Value && QualitySettings.antiAliasing==4) QualitySettings.antiAliasing=originalAntiAliasing;
         Profile.Direction.SettingChanged-=ShifterModeChanged;
         if(watching) RemoveRewired(AfterRewired);
         if(Setup) SetMouseCapture(false);
