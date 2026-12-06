@@ -10,9 +10,12 @@ import zipfile
 def main(setup):
     release = setup.with_name(setup.name.replace("_Setup.exe", ".zip"))
     with zipfile.ZipFile(release) as archive:
-        payload = {Path(n).name: archive.read(n) for n in archive.namelist()
-                   if n.startswith("NsgpWheel/") and not n.endswith("/")}
-    assert set(payload) == {"NsgpWheel.dll", "NsgpDirectInput.dll", "README.md"}
+        payload = {n.replace("\\", "/").split("/", 1)[1]: archive.read(n)
+                   for n in archive.namelist()
+                   if n.replace("\\", "/").startswith("NsgpWheel/") and not n.endswith(("/", "\\"))}
+    images = {"docs/images/" + p.name for p in
+              (Path(__file__).resolve().parents[1] / "docs" / "images").glob("*.png")}
+    assert set(payload) == {"NsgpWheel.dll", "NsgpDirectInput.dll", "README.md"} | images
     assert payload["README.md"] == (Path(__file__).resolve().parents[1] / "README.md").read_bytes()
 
     def install(folder, success=True):

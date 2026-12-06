@@ -27,6 +27,8 @@ try {
     New-Item -ItemType Directory -Force $plugin | Out-Null
     Expand-Archive -LiteralPath $Loader -DestinationPath $out -Force
     Copy-Item -LiteralPath "$PSScriptRoot/README.md" -Destination $plugin -Force
+    New-Item -ItemType Directory -Force "$plugin\docs\images" | Out-Null
+    Copy-Item -Path "$PSScriptRoot/docs/images/*.png" -Destination "$plugin\docs\images" -Force
     $core = Join-Path $out 'BepInEx\core'
     & $cmake -S native -B build/native -A x64 "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE=$plugin"
     if ($LASTEXITCODE) { throw 'Native configuration failed' }
@@ -51,6 +53,7 @@ try {
     $stage = New-Item -ItemType Directory (Join-Path $out "..\release-$([guid]::NewGuid())\NsgpWheel")
     try {
         Copy-Item -LiteralPath "$plugin\NsgpWheel.dll","$plugin\NsgpDirectInput.dll","$plugin\README.md" -Destination $stage.FullName
+        Copy-Item -LiteralPath "$plugin\docs" -Destination $stage.FullName -Recurse
         Compress-Archive -LiteralPath $stage.FullName -DestinationPath $archive -Force
     } finally {
         if ($stage.Parent.Parent.FullName -ne (Resolve-Path build).Path) { throw 'Unexpected release staging directory' }

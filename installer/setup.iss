@@ -34,6 +34,7 @@ Source: "licenses\*.txt"; DestDir: "{app}\BepInEx\licenses"; Check: NeedsLoader
 Source: "licenses\UnityDoorstop-4.3.0-source.zip"; DestDir: "{app}\BepInEx\licenses"; Check: NeedsLoader
 Source: "{#PluginDir}\NsgpWheel.dll"; DestDir: "{code:ModDirectory}"; Flags: ignoreversion
 Source: "{#PluginDir}\README.md"; DestDir: "{code:ModDirectory}"; Flags: ignoreversion
+Source: "{#PluginDir}\docs\images\*.png"; DestDir: "{code:ModDirectory}\docs\images"; Flags: ignoreversion
 Source: "{#PluginDir}\NsgpDirectInput.dll"; DestDir: "{code:ModDirectory}"; Flags: ignoreversion
 
 [Code]
