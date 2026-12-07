@@ -112,7 +112,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
         if((pad!=null || pressed!=null || wheelMoved) && ExplicitCapture()) return;
         bool replay=false;
         if(Profile.Ready(Hardware)) pad=ResolvePadPress(pad,pressed,out replay);
-        if(pressed!=null && Profile.Ready(Hardware) && !WheelOwnedElsewhere(pressed)) Switch(Mode.Wheel);
+        if(pressed!=null && Profile.Ready(Hardware) && !WheelOwnedElsewhere(pressed)) Switch(Mode.Wheel,"button on "+pressed.Name);
         else if(pad!=null && !(Profile.Enabled.Value && Profile.Owns(pad.deviceInstanceGuid.ToString("B")))) {
             bool assigned=ReInput.controllers.IsJoystickAssignedToPlayer(pad.id,0);
             bool waking=!chosen || Mode!=Mode.Gamepad || !assigned;
@@ -125,16 +125,19 @@ public sealed partial class Plugin : BaseUnityPlugin {
                     finally { Assigning=false; }
                 }
             }
-            Switch(Mode.Gamepad);
+            Switch(Mode.Gamepad,"button on "+pad.name);
             if(waking) {
                 RecordWake(pad);
                 if(replay) { wakePositive.UnionWith(pendingPositive); wakeNegative.UnionWith(pendingNegative); }
             }
         } else if(wheelMoved && TWK.InMultiplayerMode==0) {
-            Switch(Mode.Wheel);
+            Switch(Mode.Wheel,"wheel or pedal moved");
             Armed=releasedBeforeMove;
-        } else if((moved && Mode!=Mode.Wheel) || Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) ||
-                  ReInput.controllers.Keyboard.GetAnyButtonDown()) Switch(Mode.Keyboard);
+        } else {
+            string why=(moved && Mode!=Mode.Wheel)?"mouse moved":Input.GetMouseButtonDown(0)?"left click":Input.GetMouseButtonDown(1)?"right click":
+                ReInput.controllers.Keyboard.GetAnyButtonDown()?KeyboardTrigger():null;
+            if(why!=null) Switch(Mode.Keyboard,why);
+        }
         if(Mode==Mode.Wheel && Profile.Ready(Hardware)) {
             if(Driving(Car) && Racing) Shifts();
         }
@@ -157,7 +160,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
     }
     internal void RefreshWheelAvailability() {
         if(Mode!=Mode.Wheel) return;
-        if(!Profile.Enabled.Value) { Switch(Mode.Keyboard); return; }
+        if(!Profile.Enabled.Value) { Switch(Mode.Keyboard,"wheel profile disabled"); return; }
         if(!Profile.Ready(Hardware)) {
             Armed=false;
             StopForce();
@@ -181,7 +184,20 @@ public sealed partial class Plugin : BaseUnityPlugin {
         var remap=UnityEngine.Object.FindObjectOfType<KeyboardRemap>();
         return remap && remap.keypressPrompt && remap.keypressPrompt.activeInHierarchy;
     }
-    void Switch(Mode next) {
+    // Keys that belong to the mods (this setup panel, the VR menu). Rewired can report a key down a frame
+    // after Unity does, so count one that is held or was just released too.
+    static readonly KeyCode[] ModHotkeys={KeyCode.F7,KeyCode.F8};
+    static string KeyboardTrigger() {
+        foreach(var k in ModHotkeys) if(Input.GetKey(k) || Input.GetKeyDown(k) || Input.GetKeyUp(k)) return null;
+        foreach(KeyCode k in Enum.GetValues(typeof(KeyCode))) {
+            if(k>=KeyCode.Mouse0 && k<=KeyCode.Mouse6) continue;
+            if(k>=KeyCode.JoystickButton0) break;
+            if(Input.GetKeyDown(k)) return "key "+k;
+        }
+        return "key";
+    }
+    // One method (not overloads): NSGPVR patches Switch by name.
+    void Switch(Mode next,string why=null) {
         if(chosen && Mode==next) return;
         if(next!=Mode.Wheel) { ignoreWheelMotionUntil=Time.unscaledTime+0.4f; }
         pendingPad=null; ResetGate(); chosen=true; Mode=next; Armed=false; StopForce();
@@ -189,7 +205,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
         foreach(var d in Hardware.Devices.Values) d.ClearHeldExceptEdges();
         TWK.MouseControllerHide=next==Mode.Keyboard ? 0 : 1;
         ControllerDetector.forceRefreshLocalisation=true;
-        Logger.LogInfo("Player 1 input: "+next);
+        Logger.LogInfo("Player 1 input: "+next+(why!=null?" ("+why+")":""));
     }
     internal bool OwnCar(CarControl c) => c && c.vehicle && c.vehicle.racingContext && c.player!=null && c.player.id==0 && !c.selfDrive;
     internal bool Driving(CarControl c) => focused && Mode==Mode.Wheel && !Setup && OwnCar(c) && c.enabled && c.vehicle.allowDriving && !c.scriptedMove && !c.pitting;
@@ -254,7 +270,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
         if(open) OpenProfilesPanel();
         ResetMenuNavigation(open);
         Setup=open; showFfbDevices=false;
-        if(!open && Profile.Ready(Hardware) && ReInput.isReady && ControllerDetector.finishedAssigningControllers) Switch(Mode.Wheel);
+        if(!open && Profile.Ready(Hardware) && ReInput.isReady && ControllerDetector.finishedAssigningControllers) Switch(Mode.Wheel,"setup closed");
         if(ReInput.isReady) RouteMaps();
         if(ControllerDetector.finishedAssigningControllers) ControllerDetector.forceRefreshLocalisation=true; Armed=false; captureButton=null; captureAxis=null; TestRunning=false;
         StopForce();
