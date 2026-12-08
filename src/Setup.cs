@@ -124,6 +124,7 @@ public sealed partial class Plugin {
         ForceSlider("Master strength",Profile.Gain,"Scales all driving forces together. Raise this if steering, bumps, and collisions all feel too weak.");
         ForceSlider("Self-aligning torque",Profile.Align,"Raise this for a stronger pull toward the direction of travel. The pull eases as the front tires lose grip.");
         ForceSlider("On-center feel",Profile.OnCenter,"Adds resistance to small steering inputs near straight ahead while moving. Raise it if the center feels loose.");
+        ForceSlider("Lock resistance",Profile.Lock,"Resistance that keeps building the farther you turn the wheel while moving. Raise it for a heavier wheel in tight corners.");
         ForceSlider("Steering smoothing",Profile.Smoothing,"Higher values soften abrupt changes in steering force. Lower values make grip changes feel more immediate.");
         ForceSlider("Wheel damping",Profile.Damping,"Resists quick wheel movements. Raise it to steady rapid corrections or lower it for a freer wheel.");
         ForceSlider("Road texture",Profile.Surface,"Controls the fine vibration from rough surfaces and front-tire scrub.");

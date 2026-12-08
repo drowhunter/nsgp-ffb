@@ -41,9 +41,22 @@ internal static class DrivingRules {
     internal static float CenterTorque(float wheel,float gripLoad,float frontSlip,float rearSlip) {
         // A continuous slope through zero, fading gently as normal cornering torque takes over.
         float angle=Math.Abs(wheel);
-        float taper=Math.Max(0,1-angle/0.4f);
+        float taper=1/(1+angle*angle/0.06f);
         float rearGrip=1/(1+3*Math.Max(0,rearSlip-Math.Max(0.6f,frontSlip)));
-        return 0.22f*(wheel/(0.055f+angle))*taper*taper*gripLoad*Trail(frontSlip)*rearGrip;
+        return 0.22f*(wheel/(0.055f+angle))*taper*gripLoad*Trail(frontSlip)*rearGrip;
+    }
+    // Resistance that keeps rising toward full lock. Front-tire slip lightens it by at most 30%.
+    internal static float LockSpring(float wheel,float gripLoad,float frontSlip) {
+        float w=Math.Max(-1,Math.Min(1,wheel));
+        return w*(0.7f+0.3f*w*w)*gripLoad*(0.7f+0.3f*Trail(frontSlip));
+    }
+    // Linear up to the knee, then eases toward full device force instead of clipping flat.
+    internal static float SoftLimit(float signal) {
+        const float knee=0.7f;
+        float magnitude=Math.Abs(signal);
+        if(magnitude<=knee) return signal;
+        float eased=knee+(1-knee)*(float)Math.Tanh((magnitude-knee)/(1-knee));
+        return signal<0?-eased:eased;
     }
     internal static float RearCorrection(float rearSlip,float frontSlip,float travelAngle) {
         float excess=Math.Min(1,Math.Max(0,rearSlip-Math.Max(0.6f,frontSlip)));

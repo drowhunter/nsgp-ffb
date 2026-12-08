@@ -256,6 +256,8 @@ public sealed partial class Plugin {
     }
     readonly Dictionary<WheelCollider,WheelState> wheelLoads=new Dictionary<WheelCollider,WheelState>();
     float previousSteer, phase, smoothSteering, steerRate, bumpPulse;
+    // Driving forces peaked near a third of device force at full strength.
+    const float OutputBoost=2;
 
     internal void Sample(Vehicle v) {
         float now=Time.realtimeSinceStartup;
@@ -278,8 +280,11 @@ public sealed partial class Plugin {
         float contact=Mathf.Clamp01(sample.weight*0.5f);
         float counter=DrivingRules.RearCorrection(rearSlip,frontSlip,travelAngle)*contact;
         float damping=0.22f*steerRate*contact*DrivingRules.Trail(frontSlip)*Profile.Damping.Value;
-        float center=DrivingRules.CenterTorque(Profile.Steer.Read(Hardware,false),Mathf.Min(1.5f,sample.gripLoad*0.5f),frontSlip,rearSlip);
-        float demand=(0.42f*sample.torque+0.23f*counter+center*Profile.OnCenter.Value)*Profile.Align.Value+damping;
+        float rawSteer=Profile.Steer.Read(Hardware,false);
+        float gripLoad=Mathf.Min(1.5f,sample.gripLoad*0.5f);
+        float center=DrivingRules.CenterTorque(rawSteer,gripLoad,frontSlip,rearSlip);
+        float lockSpring=DrivingRules.LockSpring(rawSteer,gripLoad,frontSlip)*Profile.Lock.Value;
+        float demand=(0.42f*sample.torque+0.23f*counter+center*Profile.OnCenter.Value)*Profile.Align.Value+lockSpring+damping;
         float tau=Mathf.Lerp(0.018f,0.10f,Profile.Smoothing.Value);
         smoothSteering=Mathf.Lerp(smoothSteering,demand,1-Mathf.Exp(-dt/tau));
         // Texture follows distance. Limit frequency below this simulation tick's Nyquist frequency.
@@ -289,7 +294,7 @@ public sealed partial class Plugin {
             +bumpPulse*Profile.Bump.Value+ImpactPulse*Profile.Impact.Value;
         bumpPulse*=Mathf.Exp(-dt/0.065f);
         ImpactPulse*=Mathf.Exp(-dt/0.11f);
-        Output=Mathf.Clamp(signal,-1,1)*Profile.Gain.Value*(Profile.Invert.Value?-1:1);
+        Output=DrivingRules.SoftLimit(OutputBoost*signal)*Profile.Gain.Value*(Profile.Invert.Value?-1:1);
         if(Profile.Gain.Value>0 && !float.IsNaN(Output) && !float.IsInfinity(Output)) Hardware.Torque(Profile.Output.Value,Output);
         else StopForce();
     }

@@ -47,7 +47,7 @@ internal sealed class Profile {
     internal readonly ConfigEntry<string> Output;
     internal readonly ConfigEntry<bool> Enabled, Invert, AutoReverseCamera, InGameJoystickButtons;
     internal readonly ConfigEntry<bool> AntiAliasing;
-    internal readonly ConfigEntry<float> Gain,Damping,Surface,Impact,Align,OnCenter,Smoothing,Bump,BumpThreshold;
+    internal readonly ConfigEntry<float> Gain,Damping,Surface,Impact,Align,OnCenter,Lock,Smoothing,Bump,BumpThreshold;
     internal readonly ConfigEntry<Selection> Direction;
     internal readonly Dictionary<string,ConfigEntry<string>> Buttons = new Dictionary<string,ConfigEntry<string>>();
     readonly ConfigFile config;
@@ -109,7 +109,7 @@ internal sealed class Profile {
         Direction=cfg.Bind("Wheel","Direction selection",Selection.Toggle,"Toggle, sequential R-1, or maintained H-pattern gates.");
         Gain=Setting(cfg,"Strength",0.2f); Damping=Setting(cfg,"Damping",0.12f);
         Surface=Setting(cfg,"Surface",0.2f); Impact=Setting(cfg,"Impact",0.3f);
-        OnCenter=Setting(cfg,"On-center feel",0.45f);
+        OnCenter=Setting(cfg,"On-center feel",0.45f); Lock=Setting(cfg,"Lock resistance",0.35f);
         Align=Setting(cfg,"Self aligning torque",0.75f); Smoothing=Setting(cfg,"Steering smoothing",0.35f);
         Bump=Setting(cfg,"Tire impacts",0.65f);
         BumpThreshold=cfg.Bind("Force","Tire impact threshold",0.6f,new ConfigDescription("Minimum rise in tire load, in multiples of static wheel load.",new AcceptableValueRange<float>(0.1f,3f)));

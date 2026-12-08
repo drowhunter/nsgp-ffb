@@ -6,6 +6,6 @@ using System.Reflection;
 
 namespace NsgpWheel {
 internal static class ModVersion {
-    internal const string Number = "0.6.0";
+    internal const string Number = "0.6.1";
 }
 }

@@ -7,12 +7,12 @@ A BepInEx 5 mod for the Windows x64 version of New Star GP. It adds DirectInput 
 ## Installation
 
 1. Exit the game.
-2. Run **NsgpWheel_0.6.0_Setup.exe**.
+2. Run **NsgpWheel_0.6.1_Setup.exe**.
 3. Confirm the Steam installation that setup finds, or browse to the folder containing `NSGP.exe`.
 
 Setup installs BepInEx 5.4.23.2 x64 for you if the game doesn't have it yet. An existing BepInEx 5 installation is reused.
 
-**Manual install:** with BepInEx 5 x64 already installed beside `NSGP.exe`, extract the **NsgpWheel** folder from `NsgpWheel_0.6.0.zip` into `BepInEx/plugins`.
+**Manual install:** with BepInEx 5 x64 already installed beside `NSGP.exe`, extract the **NsgpWheel** folder from `NsgpWheel_0.6.1.zip` into `BepInEx/plugins`.
 
 If the wheel isn't detected, check `BepInEx/LogOutput.log`. Also check that no other application has exclusive control of the wheel.
 
@@ -51,7 +51,7 @@ With the game closed:
 ![Force Feedback tab](docs/images/force-feedback-tab.png)
 
 - **Self-aligning torque:** based on front tyre load and grip. Steering goes light past the grip limit and on low-grip surfaces, and gives a countersteer cue when the rear slides.
-- **Adjustable effects:** master strength, on-center feel, smoothing, damping, road texture, tyre impacts and collision impacts.
+- **Adjustable effects:** master strength, on-center feel, lock resistance, smoothing, damping, road texture, tyre impacts and collision impacts.
 - **Low-force output test:** hold the button to check the wheel's force direction, then use **Invert force direction** if needed.
 
 ### Driving
@@ -75,4 +75,4 @@ Use PowerShell, a .NET SDK, CMake, Visual Studio with the x64 C++ toolchain and 
 ./launch.ps1
 ```
 
-Override the game directory and loader archive with `-Game` and `-Loader`. The default deployment target is the sibling `New Star GP/release` directory. `build_installer.ps1` also requires Inno Setup 6 with `ISCC.exe` on `PATH`. It writes `NsgpWheel_0.6.0.zip` and `NsgpWheel_0.6.0_Setup.exe` to `build`. Set the version in `src/ModVersion.cs`.
+Override the game directory and loader archive with `-Game` and `-Loader`. The default deployment target is the sibling `New Star GP/release` directory. `build_installer.ps1` also requires Inno Setup 6 with `ISCC.exe` on `PATH`. It writes `NsgpWheel_0.6.1.zip` and `NsgpWheel_0.6.1_Setup.exe` to `build`. Set the version in `src/ModVersion.cs`.
