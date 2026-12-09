@@ -56,7 +56,10 @@ public static class Regression {
         Equal(DrivingRules.CenterTorque(0,1,0,0),0,"neutral center");
         Equal(DrivingRules.CenterTorque(-0.01f,1,0,0),-center,"center symmetry");
         Equal(DrivingRules.CenterTorque(0.01f,0,0,0),0,"airborne center");
-        Equal(DrivingRules.CenterTorque(0.5f,1,0,0),0,"large steering angle");
+        // The on-centre spring fades gradually past its peak (it no longer cuts off; lock resistance takes over).
+        float centerPeak=DrivingRules.CenterTorque(0.2f,1,0,0), wide=DrivingRules.CenterTorque(0.5f,1,0,0);
+        if(!(wide>0 && wide<0.5f*centerPeak)) throw new System.Exception("large steering angle should fade below half the peak, got "+wide+" vs "+centerPeak);
+        checks++;
         Equal(DrivingRules.RollingAlignment(0)*center,0,"no stationary centering");
         if(!(center>0 && DrivingRules.CenterTorque(0.02f,1,0,0)>center &&
              DrivingRules.CenterTorque(0.01f,1,2,0)<center && DrivingRules.CenterTorque(0.01f,1,0,2)<center))

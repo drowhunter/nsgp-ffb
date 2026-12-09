@@ -2,17 +2,17 @@
 
 ## Description
 
-A BepInEx 5 mod for the Windows x64 version of New Star GP. It adds DirectInput steering wheels, pedals, shifters and force feedback. Press **F8** in the game to set up your wheel. Player 1 can switch between keyboard/mouse, a gamepad and the wheel at any time by using that device.
+A BepInEx 5 mod for the Windows x64 version of New Star GP. It adds DirectInput steering wheels, pedals, shifters and force feedback. Press **F1** in the game to set up your wheel (`Keys.Setup` in `local.nsgp.directinput.cfg` changes the key). Player 1 can switch between keyboard/mouse, a gamepad and the wheel at any time by using that device.
 
 ## Installation
 
 1. Exit the game.
-2. Run **NsgpWheel_0.6.1_Setup.exe**.
+2. Run **NsgpWheel_0.6.2_Setup.exe**.
 3. Confirm the Steam installation that setup finds, or browse to the folder containing `NSGP.exe`.
 
 Setup installs BepInEx 5.4.23.2 x64 for you if the game doesn't have it yet. An existing BepInEx 5 installation is reused.
 
-**Manual install:** with BepInEx 5 x64 already installed beside `NSGP.exe`, extract the **NsgpWheel** folder from `NsgpWheel_0.6.1.zip` into `BepInEx/plugins`.
+**Manual install:** with BepInEx 5 x64 already installed beside `NSGP.exe`, extract the **NsgpWheel** folder from `NsgpWheel_0.6.2.zip` into `BepInEx/plugins`.
 
 If the wheel isn't detected, check `BepInEx/LogOutput.log`. Also check that no other application has exclusive control of the wheel.
 
@@ -60,8 +60,8 @@ With the game closed:
 - **Braking:** pedal braking applies 30% more brake torque. The brake always takes priority over the accelerator.
 - **Reverse camera:** the chase camera stays behind the car while reversing. You can still look back with a bound button.
 - **Pause menu prompts:** show the wheel button next to each Xbox prompt.
-- **Supplied profile:** a ready-made MOZA R9 wheel and SRP pedals profile is included. Other hardware needs to be detected once in F8.
-- **Controller navigation:** the F8 menu works with a controller. Use the D-pad to move, A to select, B to close and LB/RB to switch tabs.
+- **Supplied profile:** a ready-made MOZA R9 wheel and SRP pedals profile is included. Other hardware needs to be detected once in F1.
+- **Controller navigation:** the F1 menu works with a controller. Use the D-pad to move, A to select, B to close and LB/RB to switch tabs.
 
 ## How to Build
 
@@ -75,4 +75,4 @@ Use PowerShell, a .NET SDK, CMake, Visual Studio with the x64 C++ toolchain and 
 ./launch.ps1
 ```
 
-Override the game directory and loader archive with `-Game` and `-Loader`. The default deployment target is the sibling `New Star GP/release` directory. `build_installer.ps1` also requires Inno Setup 6 with `ISCC.exe` on `PATH`. It writes `NsgpWheel_0.6.1.zip` and `NsgpWheel_0.6.1_Setup.exe` to `build`. Set the version in `src/ModVersion.cs`.
+Override the game directory and loader archive with `-Game` and `-Loader`. The default deployment target is the sibling `New Star GP/release` directory. `build_installer.ps1` also requires Inno Setup 6 with `ISCC.exe` on `PATH`. It writes `NsgpWheel_0.6.2.zip` and `NsgpWheel_0.6.2_Setup.exe` to `build`. Set the version in `src/ModVersion.cs`.

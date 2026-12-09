@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using BepInEx;
+using BepInEx.Configuration;
 using HarmonyLib;
 using Rewired;
 using UnityEngine;
@@ -12,6 +13,8 @@ internal enum Mode { Keyboard, Gamepad, Wheel }
 [BepInPlugin("local.nsgp.directinput","New Star GP Wheel",ModVersion.Number)]
 public sealed partial class Plugin : BaseUnityPlugin {
     internal static Plugin P;
+    // F6-F11 belong to OFXR-Bridge and other OpenXR tools, which take those keys first.
+    internal static ConfigEntry<KeyCode> SetupKey;
     internal readonly Hardware Hardware=new Hardware();
     internal Profile Profile;
     internal Mode Mode;
@@ -55,7 +58,9 @@ public sealed partial class Plugin : BaseUnityPlugin {
     internal static void LogInfo(string s) { P.Logger.LogInfo(s); }
     internal static void LogWarning(string s) { P.Logger.LogWarning(s); }
     void Awake() {
-        P=this; Profile=new Profile(Config); equipment=new EquipmentProfiles(Config);
+        P=this;
+        SetupKey=Config.Bind("Keys","Setup",KeyCode.F1,"Opens and closes the wheel setup panel. F6-F11 are often taken by OpenXR tools such as OFXR-Bridge.");
+        Profile=new Profile(Config); equipment=new EquipmentProfiles(Config);
         Profile.Direction.SettingChanged+=ShifterModeChanged;
         Hardware.Start(Path.GetDirectoryName(InfoLocation()));
         harmony=new Harmony("local.nsgp.directinput");
@@ -65,7 +70,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
         Profile.AntiAliasing.SettingChanged+=ApplyAntiAliasing;
         if(Profile.AntiAliasing.Value) QualitySettings.antiAliasing=4;
         mouse=Input.mousePosition;
-        Logger.LogInfo("Wheel plugin loaded; F8 opens setup.");
+        Logger.LogInfo("Wheel plugin loaded; "+SetupKey.Value+" opens setup.");
     }
     string InfoLocation() => GetType().Assembly.Location;
     void Update() {
@@ -87,7 +92,7 @@ public sealed partial class Plugin : BaseUnityPlugin {
         if(!focused) return;
         SampleButton(10,Profile.ButtonAxisValue(Hardware,"LB")>0.5f);
         SampleButton(11,Profile.ButtonAxisValue(Hardware,"RB")>0.5f);
-        if(Input.GetKeyDown(KeyCode.F8)) { SetSetup(!Setup); return; }
+        if(SetupKey.Value!=KeyCode.None && Input.GetKeyDown(SetupKey.Value)) { SetSetup(!Setup); return; }
         if(Setup) { NavigateMenu(); mouse=Input.mousePosition; return; }
         if(Btn("Open mod menu",true)) { SetSetup(true); return; }
         if(!ReInput.isReady || !ControllerDetector.finishedAssigningControllers) return;
@@ -186,9 +191,12 @@ public sealed partial class Plugin : BaseUnityPlugin {
     }
     // Keys that belong to the mods (this setup panel, the VR menu). Rewired can report a key down a frame
     // after Unity does, so count one that is held or was just released too.
-    static readonly KeyCode[] ModHotkeys={KeyCode.F7,KeyCode.F8};
+    // F2-F4 are NSGPVR's recenter, menu and race view keys.
+    static readonly KeyCode[] VrHotkeys={KeyCode.F2,KeyCode.F3,KeyCode.F4};
+    static bool Held(KeyCode k) => k!=KeyCode.None && (Input.GetKey(k) || Input.GetKeyDown(k) || Input.GetKeyUp(k));
     static string KeyboardTrigger() {
-        foreach(var k in ModHotkeys) if(Input.GetKey(k) || Input.GetKeyDown(k) || Input.GetKeyUp(k)) return null;
+        if(Held(SetupKey.Value)) return null;
+        foreach(var k in VrHotkeys) if(Held(k)) return null;
         foreach(KeyCode k in Enum.GetValues(typeof(KeyCode))) {
             if(k>=KeyCode.Mouse0 && k<=KeyCode.Mouse6) continue;
             if(k>=KeyCode.JoystickButton0) break;

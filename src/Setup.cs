@@ -76,7 +76,7 @@ public sealed partial class Plugin {
             }
         }
         GUILayout.Label(AutoBinding?"Press S to skip or Esc to cancel":(captureButton!=null || captureAxis!=null)?"Hold B or press Esc to cancel":navVisible?"D-pad / stick: move   A: select   B: back   LB / RB: tabs":status);
-        if(MenuButton("Close (F8)",GUILayout.Width(120))) {
+        if(MenuButton("Close ("+SetupKey.Value+")",GUILayout.Width(120))) {
             if(navVisible) closeOnRelease=true; else SetSetup(false);
         }
         GUILayout.EndHorizontal();

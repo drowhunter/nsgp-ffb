@@ -22,7 +22,7 @@ public sealed partial class Plugin {
         }
     }
     // The game draws its own pointer and leaves the Windows cursor blank, so making the cursor
-    // visible alone shows nothing. Install a real arrow as the hardware cursor while F8 is open.
+    // visible alone shows nothing. Install a real arrow as the hardware cursor while the setup panel is open.
     Texture2D setupCursor;
     void ShowSetupCursor() {
         Cursor.lockState=CursorLockMode.None;
